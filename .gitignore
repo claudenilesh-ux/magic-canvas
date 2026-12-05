@@ -1,0 +1,7 @@
+node_modules
+.next
+.env*.local
+.DS_Store
+.code-review-graph
+tsconfig.tsbuildinfo
+.claude/settings.local.json
