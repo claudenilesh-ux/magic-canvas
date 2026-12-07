@@ -18,5 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Whiteboard tutor
 
-Read `.claude/skills/tutor-board/SKILL.md` before changing `src/`, `scripts/` or `app/`: architecture, the animation
+Read `.claude/skills/tutor-board/SKILL.md` before changing `libs/`, `scripts/` or `apps/web/`: architecture, the animation
 engine, camera direction, the self-review loop and the checks. After each improvement add an entry to its learnings log.
+
+Putting the tutor into another app (Next.js, React Native/Expo, a monorepo): read `docs/integration/README.md` first.

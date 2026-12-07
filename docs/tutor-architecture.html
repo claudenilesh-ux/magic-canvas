@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Whiteboard Tutor: architecture and workflow</title>
+<style>
+@font-face { font-family: "Jakarta"; src: url("../app/fonts/PlusJakartaSans-wght.ttf"); font-weight: 200 800; }
+@font-face { font-family: "Hand"; src: url("../app/fonts/Excalifont-Latin.woff2"); }
+@page { size: A4; margin: 16mm 15mm 18mm; }
+:root { --navy: #172454; --red: #fc575b; --muted: #5d6b82; --line: #d9dee8; --soft: #f5f6f9; --blue: #1971c2; --green: #2f9e44; --amber: #f08c00; }
+* { box-sizing: border-box; }
+body { font-family: "Jakarta", system-ui, sans-serif; color: var(--navy); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1 { font-size: 26pt; line-height: 1.15; margin: 0 0 6px; }
+h1 span, h2 .n { color: var(--red); }
+h2 { font-size: 15pt; margin: 0 0 8px; padding-top: 4px; }
+h3 { font-size: 11.5pt; margin: 14px 0 4px; }
+p { margin: 0 0 8px; }
+.muted { color: var(--muted); }
+.hand { font-family: "Hand", cursive; }
+section { break-before: page; }
+section.keep { break-before: auto; margin-top: 18px; }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+.cover .tag { display: inline-block; background: #ffe8e8; color: var(--red); font-weight: 700; padding: 4px 10px; border-radius: 99px; font-size: 9pt; margin-bottom: 18px; width: max-content; }
+.cover .lead { font-size: 13pt; max-width: 150mm; color: var(--muted); }
+.toc { margin-top: 26px; columns: 2; font-size: 10pt; }
+.toc div { break-inside: avoid; padding: 2px 0; }
+.toc b { color: var(--red); display: inline-block; width: 22px; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9.5pt; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--soft); font-weight: 700; }
+code { font-family: ui-monospace, Menlo, monospace; font-size: 8.8pt; background: var(--soft); padding: 1px 4px; border-radius: 4px; }
+.fig { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 8px 0 12px; break-inside: avoid; background: #fff; }
+.fig svg { width: 100%; height: auto; display: block; }
+.cap { font-size: 8.8pt; color: var(--muted); margin-top: 4px; text-align: center; }
+.box { background: var(--soft); border-left: 4px solid var(--red); border-radius: 6px; padding: 8px 12px; margin: 8px 0; break-inside: avoid; }
+ol, ul { margin: 0 0 8px; padding-left: 20px; }
+li { margin-bottom: 3px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+svg text { font-family: "Jakarta", system-ui, sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- reusable SVG markers -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#172454"/></marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#fc575b"/></marker>
+  </defs>
+</svg>
+
+<div class="cover">
+  <div class="tag">ARCHITECTURE GUIDE · 2026-12-05</div>
+  <h1>Whiteboard Tutor<br><span>how it works, in simple words</span></h1>
+  <p class="lead">A learner asks a question by typing, speaking or attaching a picture. An AI teacher answers by drawing a lesson on a whiteboard, one step at a time, while explaining it. Afterwards the learner can edit the drawing, and the tutor remembers what to do better next time.</p>
+  <div class="toc">
+    <div><b>1</b>The big picture</div>
+    <div><b>2</b>The four parts of the code</div>
+    <div><b>3</b>Workflow: from question to lesson</div>
+    <div><b>4</b>Inside the server</div>
+    <div><b>5</b>How one step is drawn</div>
+    <div><b>6</b>Camera and animations</div>
+    <div><b>7</b>The learning loop</div>
+    <div><b>8</b>Editing after the lesson</div>
+    <div><b>9</b>Picture and voice input</div>
+    <div><b>10</b>Saving and reloading</div>
+    <div><b>11</b>Running on web, mobile and desktop</div>
+    <div><b>12</b>Safety, checks and words used</div>
+  </div>
+</div>
+
+<!-- 1 -->
+<section>
+<h2><span class="n">1</span> The big picture</h2>
+<p>Think of the app as a classroom with three people in it:</p>
+<ul>
+  <li><b>The learner</b> sees one screen: a big whiteboard (the canvas) and a chat panel next to it.</li>
+  <li><b>The assistant in the browser</b> (the <i>Session</i>) runs the class: it sends the question, draws each step as it arrives, moves the camera and keeps notes.</li>
+  <li><b>The teacher</b> is an AI model on a server. It never draws pixels. It only writes a short lesson plan as text, and the app turns that plan into drawings.</li>
+</ul>
+<div class="fig">
+<svg viewBox="0 0 720 250">
+  <rect x="10" y="80" width="120" height="90" rx="12" fill="#ffe8e8" stroke="#fc575b"/>
+  <text x="70" y="115" text-anchor="middle" font-weight="700" font-size="14">Learner</text>
+  <text x="70" y="135" text-anchor="middle" font-size="11" fill="#5d6b82">types, speaks,</text>
+  <text x="70" y="150" text-anchor="middle" font-size="11" fill="#5d6b82">attaches a picture</text>
+
+  <rect x="180" y="30" width="250" height="190" rx="14" fill="#f5f6f9" stroke="#172454"/>
+  <text x="305" y="52" text-anchor="middle" font-weight="700" font-size="13">The app in the browser</text>
+  <rect x="198" y="66" width="104" height="64" rx="8" fill="#fff" stroke="#d9dee8"/>
+  <text x="250" y="94" text-anchor="middle" font-size="12" font-weight="700">Canvas</text>
+  <text x="250" y="111" text-anchor="middle" font-size="10" fill="#5d6b82">the whiteboard</text>
+  <rect x="310" y="66" width="104" height="64" rx="8" fill="#fff" stroke="#d9dee8"/>
+  <text x="362" y="94" text-anchor="middle" font-size="12" font-weight="700">Chat</text>
+  <text x="362" y="111" text-anchor="middle" font-size="10" fill="#5d6b82">words + notes</text>
+  <rect x="198" y="146" width="216" height="58" rx="8" fill="#172454"/>
+  <text x="306" y="171" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">Session (the class assistant)</text>
+  <text x="306" y="189" text-anchor="middle" font-size="10" fill="#c8cfe0">asks, draws, remembers, saves</text>
+
+  <rect x="480" y="80" width="110" height="90" rx="12" fill="#e7f0fb" stroke="#1971c2"/>
+  <text x="535" y="115" text-anchor="middle" font-weight="700" font-size="13">Server</text>
+  <text x="535" y="133" text-anchor="middle" font-size="10" fill="#5d6b82">holds the secret key,</text>
+  <text x="535" y="147" text-anchor="middle" font-size="10" fill="#5d6b82">writes the prompt</text>
+
+  <rect x="620" y="80" width="92" height="90" rx="12" fill="#e9f6ec" stroke="#2f9e44"/>
+  <text x="666" y="118" text-anchor="middle" font-weight="700" font-size="13">AI model</text>
+  <text x="666" y="136" text-anchor="middle" font-size="10" fill="#5d6b82">the teacher</text>
+
+  <line x1="130" y1="125" x2="178" y2="125" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <line x1="414" y1="160" x2="478" y2="140" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)"/>
+  <text x="452" y="170" text-anchor="middle" font-size="9.5" fill="#5d6b82">question</text>
+  <line x1="478" y1="112" x2="432" y2="112" stroke="#fc575b" stroke-width="1.6" marker-end="url(#arR)"/>
+  <text x="456" y="104" text-anchor="middle" font-size="9.5" fill="#fc575b">lesson</text>
+  <line x1="590" y1="112" x2="618" y2="112" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="618" y1="140" x2="590" y2="140" stroke="#fc575b" stroke-width="1.6" marker-end="url(#arR)"/>
+</svg>
+<div class="cap">Figure 1. Who does what. The red arrows carry the lesson back as it is written.</div>
+</div>
+<div class="box"><b>The key idea: the AI picks, the code draws.</b> The AI only chooses things like "use the Concepts style, put card 3 here, animate it as a loop". All drawing rules (sizes, spacing, colours, fonts, arrows) live in our code. That is why lessons look neat every time, even when the AI writes a little too much or too little.</div>
+<h3>What the learner can do</h3>
+<table>
+<tr><th>Action</th><th>What happens</th></tr>
+<tr><td>Ask a question</td><td>A lesson is drawn step by step while the tutor explains each step in the chat (and aloud, if voice is on).</td></tr>
+<tr><td>Ask a follow-up</td><td>The tutor adds to or changes the board it already drew, instead of starting over.</td></tr>
+<tr><td>Attach a picture</td><td>A vision model describes the picture; the tutor then teaches from that description.</td></tr>
+<tr><td>Speak</td><td>The voice clip becomes text and is sent as the question.</td></tr>
+<tr><td>Say a preference ("keep it short")</td><td>The tutor saves it and follows it in every later lesson.</td></tr>
+<tr><td>Edit the drawing</td><td>Move, resize, draw, type and erase on top of the lesson; the changes are saved.</td></tr>
+<tr><td>Replay</td><td>The last lesson is drawn again, step by step.</td></tr>
+</table>
+</section>
+
+<!-- 2 -->
+<section>
+<h2><span class="n">2</span> The four parts of the code</h2>
+<p>The code is split so that the "brain" can run anywhere (website, phone app, desktop app, even a video renderer) and only a thin outer layer changes per platform.</p>
+<div class="fig">
+<svg viewBox="0 0 720 330">
+  <rect x="10" y="10" width="340" height="120" rx="12" fill="#ffe8e8" stroke="#fc575b"/>
+  <text x="26" y="34" font-weight="700" font-size="14">src/web/  (browser screens)</text>
+  <text x="26" y="56" font-size="11">Tutor.tsx: the drop-in component</text>
+  <text x="26" y="73" font-size="11">Whiteboard.tsx: canvas, camera, editing</text>
+  <text x="26" y="90" font-size="11">Tools.tsx: toolbar and properties</text>
+  <text x="26" y="107" font-size="11">Chat.tsx, platform.ts: chat, mic, speech, storage</text>
+
+  <rect x="370" y="10" width="340" height="120" rx="12" fill="#f5f6f9" stroke="#5d6b82" stroke-dasharray="5 4"/>
+  <text x="386" y="34" font-weight="700" font-size="14">Mobile screens (to be written)</text>
+  <text x="386" y="56" font-size="11">Skia canvas adapter</text>
+  <text x="386" y="73" font-size="11">chat screen, gestures</text>
+  <text x="386" y="90" font-size="11">AsyncStorage, expo-audio, expo-speech</text>
+  <text x="386" y="107" font-size="11" fill="#5d6b82">same core, different "hands"</text>
+
+  <rect x="10" y="165" width="700" height="80" rx="12" fill="#172454"/>
+  <text x="26" y="190" font-weight="700" font-size="14" fill="#fff">src/core/  (the brain: no browser, no phone, no server code)</text>
+  <text x="26" y="212" font-size="11" fill="#c8cfe0">session.ts: runs the class · board.ts: lesson styles and layout · elements.ts: shapes and drawing · anim.ts: 9 animations</text>
+  <text x="26" y="230" font-size="11" fill="#c8cfe0">review.ts: checks its own drawing · memory.ts: preferences and notes · shapes.ts: page size and basic shapes</text>
+
+  <rect x="10" y="275" width="340" height="50" rx="12" fill="#e7f0fb" stroke="#1971c2"/>
+  <text x="26" y="298" font-weight="700" font-size="13">src/server/  (where the secret key lives)</text>
+  <text x="26" y="315" font-size="10.5">lesson.ts: talks to the AI · transcribe.ts: voice to text</text>
+  <rect x="370" y="275" width="340" height="50" rx="12" fill="#fff" stroke="#d9dee8"/>
+  <text x="386" y="298" font-weight="700" font-size="13">app/  (this repo's Next.js shell)</text>
+  <text x="386" y="315" font-size="10.5">page.tsx + two API routes that call src/server</text>
+
+  <line x1="180" y1="130" x2="180" y2="163" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="540" y1="130" x2="540" y2="163" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)" stroke-dasharray="5 4"/>
+  <line x1="180" y1="273" x2="180" y2="247" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="470" y1="273" x2="300" y2="300" stroke="#172454" stroke-width="1.2" marker-end="url(#ar)" opacity="0"/>
+  <line x1="370" y1="300" x2="352" y2="300" stroke="#172454" stroke-width="1.6" marker-end="url(#ar)"/>
+</svg>
+<div class="cap">Figure 2. Arrows mean "uses". Everything points at the core; the core uses nothing outside itself.</div>
+</div>
+<table>
+<tr><th>Part</th><th>In one sentence</th><th>Runs on</th></tr>
+<tr><td><b>core</b></td><td>Turns the AI's lesson plan into shapes, runs the chat and camera, reviews and remembers. Pure logic.</td><td>Anywhere JavaScript runs</td></tr>
+<tr><td><b>server</b></td><td>Builds the instructions for the AI, calls it with the secret key, checks and streams the answer back.</td><td>Server only (Next.js route, Express, Node)</td></tr>
+<tr><td><b>web</b></td><td>The browser screens: canvas, toolbar, chat, microphone, speech, local storage.</td><td>Browser</td></tr>
+<tr><td><b>app</b></td><td>The small Next.js app that puts the page and the two routes together for this demo.</td><td>Next.js</td></tr>
+</table>
+<div class="box"><b>Why this split matters.</b> The core draws through a tiny "drawing surface" interface (move to, line to, fill, write text…). A browser canvas already offers exactly that. A phone only needs a small adapter that translates those same calls to its own drawing library. The lessons, styles and animations stay identical.</div>
+</section>
+
+<!-- 3 -->
+<section>
+<h2><span class="n">3</span> Workflow: from question to lesson</h2>
+<p>This is the main journey. The lesson is <b>streamed</b>: the first step is drawn while the AI is still writing the later ones, so the learner sees something within a second or two.</p>
+<div class="fig">
+<svg viewBox="0 0 720 470">
+  <!-- lifelines -->
+  <g font-size="12" font-weight="700" text-anchor="middle">
+    <rect x="20" y="8" width="110" height="30" rx="8" fill="#ffe8e8" stroke="#fc575b"/><text x="75" y="28">Learner</text>
+    <rect x="175" y="8" width="130" height="30" rx="8" fill="#fff" stroke="#172454"/><text x="240" y="28">Chat + Canvas</text>
+    <rect x="345" y="8" width="110" height="30" rx="8" fill="#172454"/><text x="400" y="28" fill="#fff">Session</text>
+    <rect x="495" y="8" width="100" height="30" rx="8" fill="#e7f0fb" stroke="#1971c2"/><text x="545" y="28">Server</text>
+    <rect x="625" y="8" width="85" height="30" rx="8" fill="#e9f6ec" stroke="#2f9e44"/><text x="667" y="28">AI model</text>
+  </g>
+  <g stroke="#d9dee8" stroke-dasharray="4 4"><line x1="75" y1="38" x2="75" y2="465"/><line x1="240" y1="38" x2="240" y2="465"/><line x1="400" y1="38" x2="400" y2="465"/><line x1="545" y1="38" x2="545" y2="465"/><line x1="667" y1="38" x2="667" y2="465"/></g>
+  <g font-size="10.5" stroke-width="1.5">
+    <line x1="75" y1="65" x2="238" y2="65" stroke="#172454" marker-end="url(#ar)"/><text x="80" y="59">1 "Explain 9 AI concepts"</text>
+    <line x1="240" y1="90" x2="398" y2="90" stroke="#172454" marker-end="url(#ar)"/><text x="248" y="84">2 ask(text)</text>
+    <line x1="400" y1="127" x2="543" y2="127" stroke="#172454" marker-end="url(#ar)"/><text x="406" y="108">3 question + last 3 questions</text><text x="406" y="117" font-size="9" fill="#5d6b82">+ preferences + design notes + current board</text>
+    <line x1="545" y1="148" x2="665" y2="148" stroke="#172454" marker-end="url(#ar)"/><text x="551" y="142">4 prompt (rules + question)</text>
+    <line x1="667" y1="178" x2="547" y2="178" stroke="#fc575b" marker-end="url(#arR)"/><text x="575" y="172" fill="#fc575b">5 text, bit by bit</text>
+    <line x1="545" y1="205" x2="402" y2="205" stroke="#fc575b" marker-end="url(#arR)"/><text x="410" y="199" fill="#fc575b">6 one JSON line per step</text>
+    <rect x="392" y="215" width="16" height="140" fill="#172454" opacity=".15"/>
+    <text x="412" y="235">7 header line: style, title</text>
+    <text x="412" y="252">8 each step line: "say" + items</text>
+    <line x1="400" y1="275" x2="242" y2="275" stroke="#fc575b" marker-end="url(#arR)"/><text x="250" y="269" fill="#fc575b">9 new shapes + camera target</text>
+    <line x1="240" y1="300" x2="77" y2="300" stroke="#fc575b" marker-end="url(#arR)"/><text x="84" y="294" fill="#fc575b">10 step appears, words shown</text>
+    <text x="250" y="325" fill="#5d6b82">11 wait: reading or voice</text>
+    <path d="M410 340 C450 340 450 260 410 255" fill="none" stroke="#5d6b82" marker-end="url(#ar)"/><text x="455" y="300" fill="#5d6b82">repeat per step</text>
+    <line x1="400" y1="385" x2="242" y2="385" stroke="#172454" marker-end="url(#ar)"/><text x="250" y="379">12 zoom out to whole lesson</text>
+    <text x="410" y="410">13 review own drawing → notes</text>
+    <text x="410" y="427">14 save chat, board, memory</text>
+    <line x1="400" y1="450" x2="242" y2="450" stroke="#172454" marker-end="url(#ar)"/><text x="250" y="444">15 "Review: clean layout"</text>
+  </g>
+</svg>
+<div class="cap">Figure 3. One question, start to finish. Steps 6 to 11 repeat for every step of the lesson.</div>
+</div>
+<h3>The same thing in words</h3>
+<ol>
+  <li>The learner sends a question. The chat shows it; sending is paused while the tutor works. Stop cancels at any time and keeps what is drawn.</li>
+  <li>The Session sends the question to the server together with useful context: the last three questions, the learner's saved preferences, the design notes it learned, and the board already on screen (so follow-ups can change it).</li>
+  <li>The server writes the full instructions for the AI and asks it to answer as short lines of JSON, one per step.</li>
+  <li>As text arrives, the server cuts it into whole lines and passes each line on straight away.</li>
+  <li>The first line says which <b>style</b> to use (Whiteboard, Pipeline, Deep Dive, Spotlight, Mind Map, Roadmap, Toolbox, Versus, Concepts or Cheat Sheet) plus a title.</li>
+  <li>Every next line is one teaching step: a sentence to say and 1 to 3 things to draw.</li>
+  <li>The Session places them in the style's layout, shows the sentence, points the camera at the new part and waits for reading time (or the voice) before the next step.</li>
+  <li>When all steps are done the camera zooms out to show the whole lesson, the tutor reviews its own drawing, and everything is saved.</li>
+</ol>
+</section>
+
+<!-- 4 -->
+<section>
+<h2><span class="n">4</span> Inside the server</h2>
+<p>The server has two jobs: keep the secret key away from the browser, and make sure what the AI sends back is safe and usable.</p>
+<div class="fig">
+<svg viewBox="0 0 720 300">
+  <g font-size="11">
+    <rect x="10" y="20" width="130" height="62" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="75" y="45" text-anchor="middle" font-weight="700">1 Check input</text>
+    <text x="75" y="62" text-anchor="middle" font-size="9.5" fill="#5d6b82">≤ 500 chars, image type,</text>
+    <text x="75" y="74" text-anchor="middle" font-size="9.5" fill="#5d6b82">clip every list</text>
+
+    <rect x="175" y="20" width="130" height="62" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="240" y="45" text-anchor="middle" font-weight="700">2 Picture?</text>
+    <text x="240" y="62" text-anchor="middle" font-size="9.5" fill="#5d6b82">vision model describes</text>
+    <text x="240" y="74" text-anchor="middle" font-size="9.5" fill="#5d6b82">it in words first</text>
+
+    <rect x="340" y="20" width="160" height="62" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="420" y="45" text-anchor="middle" font-weight="700">3 Build the prompt</text>
+    <text x="420" y="62" text-anchor="middle" font-size="9.5" fill="#5d6b82">teach, format, styles, icons,</text>
+    <text x="420" y="74" text-anchor="middle" font-size="9.5" fill="#5d6b82">animations, prefs, notes</text>
+
+    <rect x="535" y="20" width="175" height="62" rx="10" fill="#e9f6ec" stroke="#2f9e44"/>
+    <text x="622" y="45" text-anchor="middle" font-weight="700">4 Call the AI (streaming)</text>
+    <text x="622" y="62" text-anchor="middle" font-size="9.5" fill="#5d6b82">OpenAI-compatible API</text>
+    <text x="622" y="74" text-anchor="middle" font-size="9.5" fill="#5d6b82">default: Groq</text>
+
+    <rect x="535" y="135" width="175" height="62" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="622" y="160" text-anchor="middle" font-weight="700">5 Cut into lines</text>
+    <text x="622" y="177" text-anchor="middle" font-size="9.5" fill="#5d6b82">send each finished line</text>
+    <text x="622" y="189" text-anchor="middle" font-size="9.5" fill="#5d6b82">to the browser at once</text>
+
+    <path d="M410 135 L470 166 L410 197 L350 166 Z" fill="#fff4e0" stroke="#f08c00"/>
+    <text x="410" y="163" text-anchor="middle" font-weight="700" font-size="10">Any step with</text>
+    <text x="410" y="176" text-anchor="middle" font-weight="700" font-size="10">drawings?</text>
+
+    <rect x="175" y="135" width="140" height="62" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="245" y="160" text-anchor="middle" font-weight="700">6 Retry once</text>
+    <text x="245" y="177" text-anchor="middle" font-size="9.5" fill="#5d6b82">"none of your steps</text>
+    <text x="245" y="189" text-anchor="middle" font-size="9.5" fill="#5d6b82">had items, try again"</text>
+
+    <rect x="340" y="240" width="140" height="48" rx="10" fill="#172454"/>
+    <text x="410" y="269" text-anchor="middle" font-weight="700" fill="#fff">Done</text>
+
+    <rect x="10" y="135" width="130" height="62" rx="10" fill="#ffe8e8" stroke="#fc575b"/>
+    <text x="75" y="160" text-anchor="middle" font-weight="700">Friendly errors</text>
+    <text x="75" y="177" text-anchor="middle" font-size="9.5" fill="#5d6b82">no key, no credit,</text>
+    <text x="75" y="189" text-anchor="middle" font-size="9.5" fill="#5d6b82">too busy, refused</text>
+  </g>
+  <g stroke="#172454" stroke-width="1.5" fill="none">
+    <line x1="140" y1="51" x2="173" y2="51" marker-end="url(#ar)"/>
+    <line x1="305" y1="51" x2="338" y2="51" marker-end="url(#ar)"/>
+    <line x1="500" y1="51" x2="533" y2="51" marker-end="url(#ar)"/>
+    <line x1="622" y1="82" x2="622" y2="133" marker-end="url(#ar)"/>
+    <line x1="535" y1="166" x2="472" y2="166" marker-end="url(#ar)"/>
+    <line x1="410" y1="197" x2="410" y2="238" marker-end="url(#ar)"/>
+    <line x1="350" y1="166" x2="317" y2="166" marker-end="url(#ar)"/>
+    <path d="M245 135 C245 105 560 110 600 84" marker-end="url(#ar)"/>
+  </g>
+  <text x="418" y="222" font-size="10" fill="#2f9e44" font-weight="700">yes</text>
+  <text x="322" y="158" font-size="10" fill="#fc575b" font-weight="700">no</text>
+</svg>
+<div class="cap">Figure 4. The lesson route. The retry exists because models sometimes "talk" a whole lesson without drawing anything.</div>
+</div>
+<h3>What the AI is told (the prompt, in short)</h3>
+<table>
+<tr><th>Part</th><th>What it says</th></tr>
+<tr><td>Teach</td><td>Be a friendly teacher for all ages; short sentences; one idea per step; natural pauses.</td></tr>
+<tr><td>Format</td><td>First line: the board (style, title, subtitle, labels, accent words). Then one line per step: <code>{"say": "...", "add": [1 to 3 items]}</code>. A step without items draws nothing.</td></tr>
+<tr><td>Styles and items</td><td>The 10 styles, their slots, the 16 icons, boxes, arrows, tables and notes it may use.</td></tr>
+<tr><td>Animations</td><td>The 9 animation recipes and when to use each.</td></tr>
+<tr><td>Remember</td><td>If the learner states a preference, send <code>{"remember": "..."}</code>.</td></tr>
+<tr><td>Edit</td><td>(Follow-ups only) The current board and its free slots: change it instead of starting over.</td></tr>
+<tr><td>Learner notes</td><td>Saved preferences and design notes from earlier reviews: "follow them".</td></tr>
+</table>
+<p class="muted">Settings come from environment variables: <code>LLM_API_KEY</code> (required, server only), <code>LLM_BASE_URL</code>, <code>LLM_MODEL</code>, <code>LLM_VISION_MODEL</code>, <code>LLM_STT_MODEL</code>.</p>
+</section>
+
+<!-- 5 -->
+<section>
+<h2><span class="n">5</span> How one step is drawn</h2>
+<p>A step arrives as a small piece of text. Four stages turn it into pixels. Only the last stage depends on the platform.</p>
+<div class="fig">
+<svg viewBox="0 0 720 260">
+  <g font-size="11">
+    <rect x="10" y="20" width="155" height="120" rx="10" fill="#f5f6f9" stroke="#d9dee8"/>
+    <text x="22" y="42" font-weight="700">AI step (JSON)</text>
+    <text x="22" y="64" font-family="Menlo, monospace" font-size="9">{"say": "RAG looks</text>
+    <text x="22" y="78" font-family="Menlo, monospace" font-size="9"> things up first",</text>
+    <text x="22" y="92" font-family="Menlo, monospace" font-size="9"> "add": [{"card":</text>
+    <text x="22" y="106" font-family="Menlo, monospace" font-size="9">  "RAG", "anim":</text>
+    <text x="22" y="120" font-family="Menlo, monospace" font-size="9">  "retrieve"}]}</text>
+
+    <rect x="195" y="20" width="155" height="120" rx="10" fill="#172454"/>
+    <text x="207" y="42" font-weight="700" fill="#fff">1 Clean</text>
+    <text x="207" y="62" font-size="9.5" fill="#c8cfe0">drop unknown fields,</text>
+    <text x="207" y="76" font-size="9.5" fill="#c8cfe0">cut long words,</text>
+    <text x="207" y="90" font-size="9.5" fill="#c8cfe0">fix the animation kind</text>
+    <text x="207" y="112" font-size="9" fill="#c8cfe0">board.ts / anim.ts</text>
+
+    <rect x="380" y="20" width="155" height="120" rx="10" fill="#172454"/>
+    <text x="392" y="42" font-weight="700" fill="#fff">2 Lay out</text>
+    <text x="392" y="62" font-size="9.5" fill="#c8cfe0">the style decides the slot,</text>
+    <text x="392" y="76" font-size="9.5" fill="#c8cfe0">size, colour, wrapping;</text>
+    <text x="392" y="90" font-size="9.5" fill="#c8cfe0">new page when full</text>
+    <text x="392" y="112" font-size="9" fill="#c8cfe0">board.ts → shapes</text>
+
+    <rect x="565" y="20" width="145" height="120" rx="10" fill="#172454"/>
+    <text x="577" y="42" font-weight="700" fill="#fff">3 Elements</text>
+    <text x="577" y="62" font-size="9.5" fill="#c8cfe0">shapes become editable</text>
+    <text x="577" y="76" font-size="9.5" fill="#c8cfe0">"elements" with ids;</text>
+    <text x="577" y="90" font-size="9.5" fill="#c8cfe0">Session builds the scene</text>
+    <text x="577" y="112" font-size="9" fill="#c8cfe0">elements.ts / session.ts</text>
+
+    <rect x="195" y="175" width="515" height="72" rx="10" fill="#ffe8e8" stroke="#fc575b"/>
+    <text x="207" y="198" font-weight="700">4 Paint, about 60 times a second (Whiteboard.tsx on web)</text>
+    <text x="207" y="218" font-size="10">camera position → each page frame → each element with drawEl(), fading/growing in as it appears</text>
+    <text x="207" y="235" font-size="10">animated cards and moving arrow dots are drawn from the current time, so they loop smoothly</text>
+  </g>
+  <g stroke="#172454" stroke-width="1.5"><line x1="165" y1="80" x2="193" y2="80" marker-end="url(#ar)"/><line x1="350" y1="80" x2="378" y2="80" marker-end="url(#ar)"/><line x1="535" y1="80" x2="563" y2="80" marker-end="url(#ar)"/><line x1="637" y1="140" x2="637" y2="173" marker-end="url(#ar)"/></g>
+  <text x="10" y="205" font-size="10" fill="#5d6b82">dark = core (same everywhere)</text>
+  <text x="10" y="222" font-size="10" fill="#fc575b">red = platform layer</text>
+</svg>
+<div class="cap">Figure 5. From one line of AI text to the canvas.</div>
+</div>
+<h3>Guard rails during layout</h3>
+<ul>
+  <li><b>Step budget:</b> at most 12 drawing steps per lesson. Steps that only talk have their own budget, so they never use up the space meant for drawings.</li>
+  <li><b>Text fits:</b> long labels are wrapped or shortened so they never spill out of their card.</li>
+  <li><b>Pages:</b> a page is 900 × 680 units. When a page is full, the lesson continues on a new page to the right. Each new question starts a new row below.</li>
+  <li><b>Follow-ups:</b> if the AI says to keep the current board, the new steps are added into its free slots instead of making a new lesson.</li>
+</ul>
+</section>
+
+<!-- 6 -->
+<section>
+<h2><span class="n">6</span> Camera and animations</h2>
+<div class="two">
+<div>
+<h3>The camera</h3>
+<p>The board is much bigger than the screen, so the app behaves like a film camera:</p>
+<ol>
+  <li>When a step is drawn, the Session sets a <b>focus</b> rectangle (the part that just appeared).</li>
+  <li>The canvas glides smoothly toward it, zooming in so the new card is easy to read.</li>
+  <li>At the end of the lesson the focus becomes "the whole lesson" and the camera zooms out.</li>
+  <li>If the learner pans or zooms by hand, the camera stops following until the next lesson.</li>
+</ol>
+</div>
+<div class="fig">
+<svg viewBox="0 0 330 200">
+  <rect x="10" y="10" width="310" height="180" rx="10" fill="#f5f6f9" stroke="#d9dee8"/>
+  <g fill="#fff" stroke="#d9dee8"><rect x="25" y="30" width="80" height="50" rx="6"/><rect x="125" y="30" width="80" height="50" rx="6"/><rect x="225" y="30" width="80" height="50" rx="6"/><rect x="25" y="100" width="80" height="50" rx="6"/><rect x="125" y="100" width="80" height="50" rx="6" stroke="#fc575b" stroke-width="2"/><rect x="225" y="100" width="80" height="50" rx="6" fill="#f5f6f9"/></g>
+  <rect x="112" y="88" width="106" height="74" rx="6" fill="none" stroke="#fc575b" stroke-dasharray="5 4" stroke-width="2"/>
+  <text x="165" y="130" text-anchor="middle" font-size="10" font-weight="700">new card</text>
+  <text x="165" y="178" text-anchor="middle" font-size="9.5" fill="#fc575b">camera frame glides here</text>
+</svg>
+<div class="cap">Figure 6. The camera follows the newest card.</div>
+</div>
+</div>
+<h3>The 9 animation recipes</h3>
+<p>Some cards carry a small looping animation that shows the idea moving. The AI only chooses the recipe and a few words; the code draws it. Every frame is calculated from the time alone, so the same lesson can later be recorded frame by frame into a video (MP4 export is a planned feature).</p>
+<table>
+<tr><th>Recipe</th><th>Shows</th><th>Recipe</th><th>Shows</th></tr>
+<tr><td><b>stack</b></td><td>things placed into a container in order</td><td><b>loop</b></td><td>a cycle that repeats until done</td></tr>
+<tr><td><b>cluster</b></td><td>similar things sit close; a probe finds its group (embeddings)</td><td><b>gate</b></td><td>lets good things pass, blocks bad ones</td></tr>
+<tr><td><b>retrieve</b></td><td>look something up, then answer from it</td><td><b>grid</b></td><td>many tests run and scored</td></tr>
+<tr><td><b>call</b></td><td>a request going out and a reply coming back</td><td><b>trace</b></td><td>steps over time</td></tr>
+<tr><td><b>hub</b></td><td>many things connect through one point</td><td></td><td></td></tr>
+</table>
+<div class="box">Example: "Explain 9 AI Engineering Concepts" uses the <b>Concepts</b> style: three labelled rows of numbered cards (01 to 09), each card with its own animation, and the accent words of the title in red.</div>
+</section>
+
+<!-- 7 -->
+<section>
+<h2><span class="n">7</span> The learning loop</h2>
+<p>The tutor gets better with every lesson in two ways, and both are sent with the next question.</p>
+<div class="fig">
+<svg viewBox="0 0 720 280">
+  <g font-size="11" text-anchor="middle">
+    <circle cx="360" cy="140" r="58" fill="#172454"/>
+    <text x="360" y="136" fill="#fff" font-weight="700" font-size="13">Memory</text>
+    <text x="360" y="154" fill="#c8cfe0" font-size="9.5">prefs + notes</text>
+
+    <rect x="290" y="8" width="140" height="50" rx="10" fill="#e9f6ec" stroke="#2f9e44"/>
+    <text x="360" y="30" font-weight="700">Next question</text><text x="360" y="46" font-size="9.5" fill="#5d6b82">carries memory to the AI</text>
+
+    <rect x="540" y="115" width="170" height="50" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="625" y="137" font-weight="700">Lesson is drawn</text><text x="625" y="153" font-size="9.5" fill="#5d6b82">following the notes</text>
+
+    <rect x="290" y="222" width="140" height="50" rx="10" fill="#fff4e0" stroke="#f08c00"/>
+    <text x="360" y="244" font-weight="700">Self-review</text><text x="360" y="260" font-size="9.5" fill="#5d6b82">review.ts checks layout</text>
+
+    <rect x="10" y="115" width="170" height="50" rx="10" fill="#ffe8e8" stroke="#fc575b"/>
+    <text x="95" y="137" font-weight="700">Learner says a preference</text><text x="95" y="153" font-size="9.5" fill="#5d6b82">"use simpler words"</text>
+  </g>
+  <g fill="none" stroke="#172454" stroke-width="1.5">
+    <path d="M430 33 C520 33 620 60 625 113" marker-end="url(#ar)"/>
+    <path d="M625 165 C620 220 520 247 432 247" marker-end="url(#ar)"/>
+    <line x1="360" y1="222" x2="360" y2="200" marker-end="url(#ar)"/>
+    <line x1="360" y1="82" x2="360" y2="60" marker-end="url(#ar)"/>
+    <line x1="180" y1="140" x2="300" y2="140" marker-end="url(#ar)"/>
+  </g>
+</svg>
+<div class="cap">Figure 7. Preferences come from the learner; design notes come from the tutor checking its own drawing.</div>
+</div>
+<div class="two">
+<div>
+<h3>1. Preferences (from the learner)</h3>
+<p>When the learner says something like "always add an example", the AI sends a <code>remember</code> line. The app saves it (up to 8) and shows "Noted for next time" only when it is new.</p>
+</div>
+<div>
+<h3>2. Design notes (from self-review)</h3>
+<p>After each lesson the tutor checks its own drawing for problems such as cut-off text, dropped labels or items, sparse pages or a missing footer. Each problem becomes a short rule ("keep card text short") that is sent with the next questions. A clean lesson is counted too.</p>
+</div>
+</div>
+<p class="muted">The chat shows the result: "Review: clean layout, nothing to improve." or "Review: … I will do this next time." The learner can clear the memory at any time.</p>
+</section>
+
+<!-- 8 -->
+<section>
+<h2><span class="n">8</span> Editing after the lesson</h2>
+<p>Once a lesson is drawn, it becomes an ordinary editable whiteboard. The learner's changes are stored <b>on top of</b> the AI's drawing, not mixed into it.</p>
+<div class="fig">
+<svg viewBox="0 0 720 232">
+  <g font-size="11">
+    <rect x="10" y="20" width="200" height="80" rx="10" fill="#172454"/>
+    <text x="24" y="46" font-weight="700" fill="#fff">AI drawing</text>
+    <text x="24" y="66" font-size="9.5" fill="#c8cfe0">rebuilt from the saved lesson lines;</text>
+    <text x="24" y="80" font-size="9.5" fill="#c8cfe0">every shape has a stable id</text>
+
+    <rect x="10" y="115" width="200" height="85" rx="10" fill="#ffe8e8" stroke="#fc575b"/>
+    <text x="24" y="138" font-weight="700">Learner's edits</text>
+    <text x="24" y="157" font-size="9.5">changed shapes (by id)</text>
+    <text x="24" y="171" font-size="9.5">added shapes · removed ids</text>
+    <text x="24" y="185" font-size="9.5">drawing order</text>
+
+    <circle cx="300" cy="110" r="34" fill="#fff" stroke="#172454" stroke-width="1.5"/>
+    <text x="300" y="114" text-anchor="middle" font-weight="700" font-size="16">+</text>
+
+    <rect x="380" y="70" width="150" height="80" rx="10" fill="#fff" stroke="#172454"/>
+    <text x="455" y="104" text-anchor="middle" font-weight="700">Scene on screen</text>
+    <text x="455" y="122" text-anchor="middle" font-size="9.5" fill="#5d6b82">session.scene()</text>
+
+    <rect x="570" y="70" width="140" height="80" rx="10" fill="#f5f6f9" stroke="#d9dee8"/>
+    <text x="640" y="96" text-anchor="middle" font-weight="700">Tools</text>
+    <text x="640" y="114" text-anchor="middle" font-size="9.5">select, move, resize,</text>
+    <text x="640" y="128" text-anchor="middle" font-size="9.5">pen, shapes, text,</text>
+    <text x="640" y="142" text-anchor="middle" font-size="9.5">eraser, undo/redo</text>
+  </g>
+  <g stroke="#172454" stroke-width="1.5" fill="none">
+    <line x1="210" y1="60" x2="272" y2="96" marker-end="url(#ar)"/>
+    <line x1="210" y1="157" x2="272" y2="124" marker-end="url(#ar)"/>
+    <line x1="334" y1="110" x2="378" y2="110" marker-end="url(#ar)"/>
+    <path d="M640 150 C640 200 120 215 110 202" stroke="#fc575b" marker-end="url(#arR)"/>
+  </g>
+  <text x="230" y="226" font-size="10" fill="#fc575b">session.edit(all shapes) → saved 0.4 s after the last change</text>
+</svg>
+<div class="cap">Figure 8. AI drawing + learner edits = what you see. A follow-up lesson can add new AI shapes without losing the edits.</div>
+</div>
+<ul>
+  <li><b>Pen</b> stays selected stroke after stroke; ink is a smooth tapered line that gets thinner when drawn fast.</li>
+  <li><b>Text</b>: press Enter on a selected shape to type inside it, centred. Seven fonts: hand-drawn, normal, code, serif, rounded, marker, display.</li>
+  <li><b>Properties</b> panel: stroke and fill colour, width, dash, sloppiness, rounded corners, opacity, font, layer order.</li>
+  <li><b>Undo/redo</b> with Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z.</li>
+</ul>
+</section>
+
+<!-- 9 -->
+<section>
+<h2><span class="n">9</span> Picture and voice input</h2>
+<div class="fig">
+<svg viewBox="0 0 720 230">
+  <g font-size="11">
+    <text x="10" y="22" font-weight="700" font-size="12">Picture</text>
+    <rect x="10" y="32" width="120" height="50" rx="8" fill="#ffe8e8" stroke="#fc575b"/><text x="70" y="61" text-anchor="middle">choose image</text>
+    <rect x="160" y="32" width="130" height="50" rx="8" fill="#fff" stroke="#172454"/><text x="225" y="54" text-anchor="middle">shrink to ≤ 1280 px</text><text x="225" y="70" text-anchor="middle" font-size="9.5" fill="#5d6b82">in the browser</text>
+    <rect x="320" y="32" width="130" height="50" rx="8" fill="#e7f0fb" stroke="#1971c2"/><text x="385" y="54" text-anchor="middle">server checks</text><text x="385" y="70" text-anchor="middle" font-size="9.5" fill="#5d6b82">type and size</text>
+    <rect x="480" y="32" width="110" height="50" rx="8" fill="#e9f6ec" stroke="#2f9e44"/><text x="535" y="54" text-anchor="middle">vision model</text><text x="535" y="70" text-anchor="middle" font-size="9.5" fill="#5d6b82">describes it</text>
+    <rect x="620" y="32" width="90" height="50" rx="8" fill="#172454"/><text x="665" y="54" text-anchor="middle" fill="#fff">normal</text><text x="665" y="70" text-anchor="middle" fill="#fff">lesson</text>
+
+    <text x="10" y="132" font-weight="700" font-size="12">Voice</text>
+    <rect x="10" y="142" width="120" height="50" rx="8" fill="#ffe8e8" stroke="#fc575b"/><text x="70" y="164" text-anchor="middle">tap mic, speak,</text><text x="70" y="180" text-anchor="middle">tap again</text>
+    <rect x="160" y="142" width="130" height="50" rx="8" fill="#fff" stroke="#172454"/><text x="225" y="164" text-anchor="middle">record clip</text><text x="225" y="180" text-anchor="middle" font-size="9.5" fill="#5d6b82">≤ 10 MB</text>
+    <rect x="320" y="142" width="130" height="50" rx="8" fill="#e7f0fb" stroke="#1971c2"/><text x="385" y="164" text-anchor="middle">/api/transcribe</text><text x="385" y="180" text-anchor="middle" font-size="9.5" fill="#5d6b82">Whisper speech-to-text</text>
+    <rect x="480" y="142" width="110" height="50" rx="8" fill="#fff" stroke="#172454"/><text x="535" y="171" text-anchor="middle">text question</text>
+    <rect x="620" y="142" width="90" height="50" rx="8" fill="#172454"/><text x="665" y="164" text-anchor="middle" fill="#fff">normal</text><text x="665" y="180" text-anchor="middle" fill="#fff">lesson</text>
+  </g>
+  <g stroke="#172454" stroke-width="1.5"><line x1="130" y1="57" x2="158" y2="57" marker-end="url(#ar)"/><line x1="290" y1="57" x2="318" y2="57" marker-end="url(#ar)"/><line x1="450" y1="57" x2="478" y2="57" marker-end="url(#ar)"/><line x1="590" y1="57" x2="618" y2="57" marker-end="url(#ar)"/><line x1="130" y1="167" x2="158" y2="167" marker-end="url(#ar)"/><line x1="290" y1="167" x2="318" y2="167" marker-end="url(#ar)"/><line x1="450" y1="167" x2="478" y2="167" marker-end="url(#ar)"/><line x1="590" y1="167" x2="618" y2="167" marker-end="url(#ar)"/></g>
+</svg>
+<div class="cap">Figure 9. Both inputs end as an ordinary lesson request.</div>
+</div>
+<p><b>Why describe the picture first?</b> Vision models read images well, but the main lesson model follows the drawing format more reliably. So the vision model turns the picture into words, and the lesson model teaches from those words.</p>
+<p><b>Spoken replies:</b> with voice turned on, each step's sentence is read aloud by the device's built-in speech, and the next step waits until it finishes (with a 30-second safety limit).</p>
+
+<section class="keep">
+<h2><span class="n">10</span> Saving and reloading</h2>
+<p>Everything is saved on the learner's device (browser localStorage on the web, AsyncStorage on mobile) under two keys:</p>
+<table>
+<tr><th>Key</th><th>Holds</th></tr>
+<tr><td><code>tutor</code></td><td>The last 60 chat messages (pictures replaced by a small marker), the <b>lesson lines</b> of every lesson, and the learner's edits.</td></tr>
+<tr><td><code>tutor.memory</code></td><td>Preferences, design notes and the count of clean lessons.</td></tr>
+</table>
+<p>The app saves the AI's <i>lesson lines</i>, not the pixels. On reload it rebuilds every lesson from those lines, then applies the edits on top. This keeps the saved data small and means layout fixes in a new version improve old lessons too. If a reply was cut off by a reload, it is shown as "Interrupted. Please ask again."</p>
+</section>
+</section>
+
+<!-- 11 -->
+<section>
+<h2><span class="n">11</span> Running on web, mobile and desktop</h2>
+<div class="fig">
+<svg viewBox="0 0 720 300">
+  <rect x="200" y="120" width="320" height="64" rx="12" fill="#172454"/>
+  <text x="360" y="148" text-anchor="middle" font-weight="700" font-size="14" fill="#fff">Shared core</text>
+  <text x="360" y="168" text-anchor="middle" font-size="10" fill="#c8cfe0">Session · styles · drawing · animations · review · memory</text>
+  <g font-size="11" text-anchor="middle">
+    <rect x="10" y="10" width="200" height="74" rx="10" fill="#ffe8e8" stroke="#fc575b"/>
+    <text x="110" y="34" font-weight="700">Next.js website</text><text x="110" y="52" font-size="9.5">&lt;Tutor/&gt; component</text><text x="110" y="67" font-size="9.5" fill="#5d6b82">browser canvas as is</text>
+    <rect x="260" y="10" width="200" height="74" rx="10" fill="#f5f6f9" stroke="#5d6b82" stroke-dasharray="5 4"/>
+    <text x="360" y="34" font-weight="700">React Native / Expo</text><text x="360" y="52" font-size="9.5">own screens + Skia adapter</text><text x="360" y="67" font-size="9.5" fill="#5d6b82">planned, spec written</text>
+    <rect x="510" y="10" width="200" height="74" rx="10" fill="#ffe8e8" stroke="#fc575b"/>
+    <text x="610" y="34" font-weight="700">Desktop (Electron/Tauri)</text><text x="610" y="52" font-size="9.5">same web screens</text><text x="610" y="67" font-size="9.5" fill="#5d6b82">server in-app or remote</text>
+    <rect x="200" y="226" width="320" height="64" rx="10" fill="#e7f0fb" stroke="#1971c2"/>
+    <text x="360" y="252" font-weight="700">One lesson server</text><text x="360" y="270" font-size="9.5">Next.js route or Express, behind login and a rate limit</text>
+  </g>
+  <g stroke="#172454" stroke-width="1.5" fill="none">
+    <line x1="110" y1="84" x2="250" y2="118" marker-end="url(#ar)"/>
+    <line x1="360" y1="84" x2="360" y2="118" marker-end="url(#ar)" stroke-dasharray="5 4"/>
+    <line x1="610" y1="84" x2="470" y2="118" marker-end="url(#ar)"/>
+    <line x1="360" y1="184" x2="360" y2="224" marker-end="url(#ar)"/>
+  </g>
+  <text x="372" y="208" font-size="10" fill="#5d6b82">HTTPS: question in, lesson lines out</text>
+</svg>
+<div class="cap">Figure 10. One brain, many bodies. Only the outer layer is written per platform.</div>
+</div>
+<table>
+<tr><th>Platform</th><th>Reuses</th><th>Writes</th></tr>
+<tr><td>Next.js website (e.g. Archloom)</td><td>core, server, web</td><td>two API routes with a login check, one page or panel</td></tr>
+<tr><td>React Native / Expo</td><td>core</td><td>Skia drawing adapter, canvas and chat screens, AsyncStorage, recording, speech</td></tr>
+<tr><td>Desktop app</td><td>core, web (and server)</td><td>the desktop window shell</td></tr>
+</table>
+<p>Step-by-step guides for other developers and AI agents are in <code>docs/integration/</code> (README, interfaces, Next.js, React Native, checklist, Archloom handoff prompt).</p>
+</section>
+
+<!-- 12 -->
+<section>
+<h2><span class="n">12</span> Safety, checks and words used</h2>
+<div class="two">
+<div>
+<h3>Safety rules</h3>
+<ul>
+  <li>The AI key lives only on the server, in <code>.env.local</code>, and is never sent to the browser, logged or committed.</li>
+  <li>Every field from the browser is checked and shortened before it reaches the prompt.</li>
+  <li>Everything the AI sends back is cleaned before it is drawn; unknown things are dropped.</li>
+  <li>Before going public: put the lesson route behind a login and a rate limit, since each call costs money.</li>
+</ul>
+</div>
+<div>
+<h3>Automatic checks</h3>
+<p><code>npm run check</code> runs six test scripts:</p>
+<ul>
+  <li><b>board</b>: slots, steps, camera</li>
+  <li><b>layout</b>: every style stays inside its page</li>
+  <li><b>draw</b>: shapes, ink, fonts</li>
+  <li><b>session</b>: chat, saving, replay, stop</li>
+  <li><b>lesson</b>: server route, retry</li>
+  <li><b>anim</b>: all 9 recipes, same frame every time</li>
+</ul>
+<p>Plus <code>npx tsc --noEmit -p .</code> and <code>npm run build</code>.</p>
+</div>
+</div>
+<h3>Words used in this guide</h3>
+<table>
+<tr><th>Word</th><th>Meaning</th></tr>
+<tr><td>Session</td><td>The object that runs one learner's class: chat, lessons, camera focus, memory, saving.</td></tr>
+<tr><td>Style</td><td>A lesson layout such as Concepts or Pipeline. It decides where each card goes.</td></tr>
+<tr><td>Slot</td><td>A numbered place in a style where one card can go.</td></tr>
+<tr><td>Step</td><td>One sentence plus 1 to 3 drawn items. The lesson grows one step at a time.</td></tr>
+<tr><td>Element</td><td>One editable shape on the board (box, arrow, text, ink, animation…).</td></tr>
+<tr><td>Scene</td><td>All pages and elements to draw right now, plus where the camera should look.</td></tr>
+<tr><td>Surface</td><td>The small set of drawing commands the core uses; any platform can provide it.</td></tr>
+<tr><td>Streaming</td><td>Sending the answer piece by piece as it is written, instead of all at the end.</td></tr>
+<tr><td>Recipe</td><td>One of the 9 built-in animation types.</td></tr>
+<tr><td>Review notes</td><td>Short design rules the tutor learns by checking its own drawings.</td></tr>
+</table>
+</section>
+
+</body>
+</html>

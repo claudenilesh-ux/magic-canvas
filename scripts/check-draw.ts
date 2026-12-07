@@ -1,8 +1,8 @@
 // Whiteboard element model self-check. Run: npm run check
 import assert from "node:assert/strict";
-import { playBoard } from "../src/core/board.ts";
-import { SAMPLES } from "./samples.ts";
-import { DEFAULT, fitPoints, fromShot, hit, pathRuns, pick, resize, shiftEnds, type El } from "../src/core/elements.ts";
+import { playBoard } from "../libs/core/src/board.ts";
+import { SAMPLES } from "../libs/server/src/samples.ts";
+import { DEFAULT, FONTS, drawEl, fitPoints, fontWeight, fromShot, hit, inkSize, pathRuns, pick, resize, shiftEnds, type El } from "../libs/core/src/elements.ts";
 
 const el = (o: Partial<El>): El => ({ ...DEFAULT, id: "x", type: "rect", x: 0, y: 0, w: 100, h: 50, seed: 1, ...o });
 
@@ -24,7 +24,7 @@ assert.equal(pic.s, 2); assert.equal(pic.h, 100);
 for (const [id, board] of Object.entries(SAMPLES)) for (const shot of playBoard(board).shots) {
   const els = fromShot(shot), words = [...shot.icons, ...shot.lines.flatMap((l) => l.draw ?? [])].flatMap((i) => i.parts).filter((p) => p.text !== undefined).length;
   assert.equal(els.filter((e) => e.type === "text").length, words, `${id}: every word becomes text`);
-  assert.ok(els.some((e) => e.type === "rect"), `${id}: cards become rectangles`);
+  assert.ok(id === "codereel" || id === "creative" || els.some((e) => e.type === "rect"), `${id}: cards become rectangles`); // reel scenes can be words only
   assert.ok(els.every((e) => Number.isFinite(e.x + e.y + e.w + e.h)), `${id}: boxes are numbers`);
   for (const a of els.filter((e) => e.type === "arrow")) assert.ok(a.points!.length >= 2 && a.w + a.h > 10, `${id}: arrows keep their route`);
   assert.equal(new Set(els.map((e) => e.id)).size, els.length, `${id}: ids are unique`);
@@ -41,4 +41,22 @@ for (const [id, board] of Object.entries(SAMPLES)) for (const shot of playBoard(
 }
 const elbow = shiftEnds(el({ type: "arrow", x: 0, y: 0, points: [[0, 0], [0, 50], [100, 50], [100, 80]] }), false, true, 30, 10);
 assert.deepEqual(elbow.points!.map(([px, py]) => [px + elbow.x, py + elbow.y]), [[0, 0], [0, 50], [130, 50], [130, 90]]);
+// pen ink: one filled shape plus two round caps; a wide stroke is hit across its width
+const fills: string[] = [];
+const fake = new Proxy({} as Record<string, unknown>, { get: (o, k: string) => k in o ? o[k] : (...a: unknown[]) => { if (k === "fill") fills.push(String(o.fillStyle)); return { width: 1 }; }, set: (o, k: string, v) => { o[k] = v; return true; } });
+const stroke = el({ type: "draw", x: 0, y: 0, width: 4, stroke: "#e03131", points: Array.from({ length: 20 }, (_, i) => [i * 5, Math.sin(i / 3) * 20] as [number, number]) });
+drawEl(fake as never, stroke, { fonts: Object.fromEntries(FONTS.map(([f]) => [f, f])) as never, path: () => null });
+assert.deepEqual(fills, ["#e03131", "#e03131", "#e03131"], "ink is filled, with round caps");
+assert.ok(hit(stroke, [50, Math.sin(10 / 3) * 20 + inkSize(4) / 2 - 1], 0), "the thick ink is hit across its width");
+assert.equal(new Set(FONTS.map(([f]) => f)).size, 7, "seven fonts, no repeats");
+assert.equal(fontWeight("sans"), 700);
 console.log("draw checks passed");
+
+// text never runs past its box: fillText gets the box width as maxWidth (a wider real font squeezes, not overflows)
+{
+  const calls: (number | undefined)[] = [];
+  const surf = new Proxy({}, { get: (_, k) => k === "fillText" ? (_t: string, _x: number, _y: number, m?: number) => calls.push(m) : k === "measureText" ? () => ({ width: 0 }) : () => {}, set: () => true }) as Parameters<typeof drawEl>[0];
+  drawEl(surf, el({ type: "text", text: "Key idea: AI is everywhere it is deployed intelligence", w: 400, h: 30 }), { fonts: FONTS, path: (d) => d });
+  assert.deepEqual(calls, [400], "footer-like text is capped to its box width");
+}
+console.log("text maxWidth: ok");

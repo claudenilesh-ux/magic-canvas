@@ -1,0 +1,23 @@
+{
+  "name": "@tutor/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3123",
+    "build": "next build",
+    "start": "next start -p 3123"
+  },
+  "dependencies": {
+    "@tutor/core": "*",
+    "@tutor/server": "*",
+    "@tutor/ui-web": "*"
+  },
+  "nx": {
+    "name": "web",
+    "tags": [
+      "type:app",
+      "scope:web"
+    ]
+  }
+}

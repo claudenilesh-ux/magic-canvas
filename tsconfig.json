@@ -1,37 +1,4 @@
 {
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "strict": false,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "target": "es2020",
-    "lib": [
-      "dom",
-      "esnext"
-    ],
-    "skipLibCheck": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "isolatedModules": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
-    "allowJs": true,
-    "incremental": true,
-    "resolveJsonModule": true,
-    "allowImportingTsExtensions": true
-  },
-  "include": [
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
-  ],
-  "exclude": [
-    "scripts",
-    "legacy",
-    "node_modules"
-  ]
+  "extends": "./tsconfig.base.json",
+  "include": ["libs/*/src/**/*.ts", "libs/*/src/**/*.tsx"]
 }

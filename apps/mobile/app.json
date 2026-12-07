@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Whiteboard Tutor",
+    "slug": "whiteboard-tutor",
+    "version": "0.0.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "dev.tutor.mobile",
+      "supportsTablet": true,
+      "infoPlist": { "NSMicrophoneUsageDescription": "Ask the tutor a question by voice.", "NSPhotoLibraryUsageDescription": "Attach a picture to teach from." }
+    },
+    "android": { "package": "dev.tutor.mobile", "permissions": ["RECORD_AUDIO"] }
+  }
+}

@@ -1,1 +1,35 @@
-{"name":"rive-svg-demo","private":true,"type":"module","scripts":{"dev":"next dev -p 3123","build":"next build","check":"node scripts/check-board.ts && node scripts/check-layout.ts && node scripts/check-draw.ts && node scripts/check-session.ts && node scripts/check-lesson.ts && node scripts/check-anim.ts"},"dependencies":{"next":"^16.5.0","react":"^19.3.1","react-dom":"^19.3.1"},"devDependencies":{"@types/node":"^26.6.11","@types/react":"^19.3.3","typescript":"^7.0.2"}}
+{
+  "name": "rive-svg-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nx dev web",
+    "build": "nx build web",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p apps/mobile/tsconfig.json",
+    "check": "node scripts/check-boundaries.ts && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-native.ts && node scripts/check-board.ts && node scripts/check-layout.ts && node scripts/check-draw.ts && node scripts/check-session.ts && node scripts/check-answer.ts && node scripts/check-lesson.ts && node scripts/check-anim.ts && node scripts/check-design.ts && node scripts/check-film.ts && node scripts/check-export.ts && node scripts/check-creative.ts && node scripts/check-key.ts && node scripts/check-plan.ts && node scripts/check-studio.ts",
+    "graph": "nx graph",
+    "dev:mobile": "npm run start -w @tutor/mobile"
+  },
+  "dependencies": {
+    "mediabunny": "^1.66.5",
+    "next": "^16.5.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "nx": "^24.1.1",
+    "typescript": "^7.0.2"
+  },
+  "workspaces": [
+    "apps/*",
+    "libs/*"
+  ],
+  "overrides": {
+    "nx": {
+      "typescript": "$typescript"
+    }
+  }
+}
