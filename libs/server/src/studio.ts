@@ -16,10 +16,18 @@ w, h: size in canvas units (h defaults to w for circle, rect and star; 0.6 w for
   on:ID   sitting on top of it (a lid, a roof, a flame on a candle)   under:ID   below it   left:ID, right:ID   beside it (a handle, an arm)
   scatter:ID with "n": n copies spread inside it (toppings, seeds, dots)   ring:ID with "n": n copies on its rim, pointing out (spokes, teeth); "ring:ID out": just outside it (sun rays, petals)
   row:ID with "n": n copies in a line across it (windows, buttons, slices)
-line: {"s":"line","pts":[[40,30],[34,22],[42,14]],"curve":true,"color":"#9aa5c8"} an open stroke in canvas units (steam, a smile, a motion line); the only part with coordinates.`;
+line: {"s":"line","pts":[[40,30],[34,22],[42,14]],"curve":true,"color":"#9aa5c8"} an open stroke in canvas units (steam, a smile, a motion line); the only part with coordinates.
+"move": what the part DOES, so the picture shows the idea working. The computer animates it in a loop; you never write timings.
+  pop (springs in; copies take turns)   pulse (breathes)   spin (turns round; copies on ring:ID turn round their parent: a wheel, a fan)
+  swing (rocks from its top: a pendulum, a bell; "swing bottom": a needle, a lever)   bob (floats: steam, a balloon, a boat)
+  blink (fades on and off: a light, a signal)   fill (rises from its foot: liquid, a pile, a queue)   drain (sinks to its foot: sand, a battery)
+  grow (stretches from its left: a bar, a road, progress)   flow from:A to:B (travels from part A to part B; "n" copies follow each other: data, cars, sand grains)
+  A number after the verb starts it later in the loop ("pop 0.5"); parts with the same verb and no number move together.`;
 
-const EX_MUG = [{ id: "dish", s: "ellipse", w: 82, h: 14, fill: "#cfd6ee", at: "bottom" }, { id: "mug", s: "rect", w: 52, h: 48, r: 14, fill: "#e5566d", at: "center" }, { s: "ring", w: 26, color: "#e5566d", at: "right:mug" }, { id: "top", s: "ellipse", w: 46, h: 14, fill: "#f3d9c4", at: "in:mug top" }, { s: "ellipse", w: 38, h: 10, fill: "#5b3a29", at: "in:top" }, { s: "line", pts: [[42, 30], [36, 22], [44, 14], [40, 6]], curve: true, color: "#9aa5c8" }, { s: "line", pts: [[56, 30], [50, 22], [58, 14], [54, 8]], curve: true, color: "#9aa5c8" }];
-const EX_CANDLE = [{ id: "glow", s: "circle", w: 48, fill: "#fff1c2", at: "top" }, { id: "dish", s: "ellipse", w: 62, h: 12, fill: "#6b76a8", at: "bottom" }, { id: "wax", s: "rect", w: 24, h: 46, r: 4, fill: "#f7ecd6", at: "center" }, { s: "rect", w: 9, h: 46, r: 4, fill: "#e6d5b3", at: "in:wax right" }, { s: "drop", w: 18, h: 26, fill: "#f6a23b", at: "on:wax" }, { s: "drop", w: 8, h: 14, fill: "#ffe08a", at: "on:wax" }];
+const EX_MUG = [{ id: "dish", s: "ellipse", w: 82, h: 14, fill: "#cfd6ee", at: "bottom" }, { id: "mug", s: "rect", w: 52, h: 48, r: 14, fill: "#e5566d", at: "center" }, { s: "ring", w: 26, color: "#e5566d", at: "right:mug" }, { id: "top", s: "ellipse", w: 46, h: 14, fill: "#f3d9c4", at: "in:mug top" }, { s: "ellipse", w: 38, h: 10, fill: "#5b3a29", at: "in:top" }, { s: "line", pts: [[42, 30], [36, 22], [44, 14], [40, 6]], curve: true, color: "#9aa5c8", move: "bob" }, { s: "line", pts: [[56, 30], [50, 22], [58, 14], [54, 8]], curve: true, color: "#9aa5c8", move: "bob 0.5" }];
+const EX_CANDLE = [{ id: "glow", s: "circle", w: 48, fill: "#fff1c2", at: "top" }, { id: "dish", s: "ellipse", w: 62, h: 12, fill: "#6b76a8", at: "bottom" }, { id: "wax", s: "rect", w: 24, h: 46, r: 4, fill: "#f7ecd6", at: "center" }, { s: "rect", w: 9, h: 46, r: 4, fill: "#e6d5b3", at: "in:wax right" }, { s: "drop", w: 18, h: 26, fill: "#f6a23b", at: "on:wax", move: "swing bottom" }, { s: "drop", w: 8, h: 14, fill: "#ffe08a", at: "on:wax", move: "pulse" }];
+
+const EX_JUG = [{ id: "glass", s: "rect", w: 34, h: 44, r: 6, fill: "#dceaf7", at: "bottom-right" }, { s: "rect", w: 28, h: 36, r: 4, fill: "#4f9be0", at: "in:glass bottom", move: "fill" }, { id: "jug", s: "rect", w: 40, h: 34, r: 10, rot: 25, fill: "#e5566d", at: "top-left" }, { s: "rect", w: 8, h: 22, r: 4, fill: "#f49aa7", at: "in:jug left" }, { s: "ring", w: 16, color: "#e5566d", at: "left:jug" }, { id: "lip", s: "circle", w: 6, fill: "#4f9be0", at: "in:jug right" }, { s: "drop", w: 7, h: 10, fill: "#4f9be0", n: 3, move: "flow from:lip to:glass" }];
 
 export const STUDIO = `You are the illustrator of a whiteboard tutor. For each card you get a title and an "idea": the one concrete thing a viewer should recognise. Design a flat, friendly studio icon of that thing, new for this card. Never fall back to a generic symbol (a gear, a check mark, a lightbulb, a star) unless the idea is that.
 Output JSON Lines, nothing else, no code fences: one object per card, {"id":"<card id>","plan":"<one sentence>","parts":[<parts, back to front>]}.
@@ -30,14 +38,18 @@ How to design well:
 - Pick the viewpoint that reads best: top-down for food on a plate or a table, side view for tools and objects, front view for faces and bodies.
 - Show the action when the idea is an action: the tool and the thing it works on, plus a motion line or two.
 - Natural colours that suit the object (tomato red, cheese yellow, dough beige, wood brown, leaf green, steel grey-blue), 4 to 6 colours per icon, in one friendly style across all cards. No text, no letters, no numbers.
-- Every card in the message gets a different picture.
+- Make it move: give 1 to 4 parts a "move" that shows what the idea DOES on this card (sand drains while the pile fills, a fan spins, requests flow from the phone to the server, a gauge needle swings, a queue fills). Choose the verb from the idea, never from the examples; the big silhouette usually stays still. The main motion must carry the meaning (things travel with flow, levels with fill or drain, progress with grow, turning machines with spin); pop, pulse and blink are only for small extras.
+- An abstract idea gets a concrete metaphor that acts it out (rate limiting: a turnstile letting one person through; caching: a drawer handing out a file; a circuit breaker: a switch that flips open).
+- Every card in the message gets a different picture and a different motion.
 The examples below are other topics, only to show the technique: never reuse their parts unless your idea is that object.
 Example, idea "a mug of coffee": ${JSON.stringify({ id: "coffee", plan: "a pale saucer, a red rounded mug on it, a ring handle on the right, a cream ellipse on top of the mug with dark coffee in it, two steam curves", parts: EX_MUG })}
-Example, idea "a lit candle on a dish": ${JSON.stringify({ id: "candle", plan: "a yellow glow behind, a blue dish at the bottom, a tall cream candle with a shaded side, an orange flame with a light core on top", parts: EX_CANDLE })}`;
+Example, idea "a lit candle on a dish": ${JSON.stringify({ id: "candle", plan: "a yellow glow behind, a blue dish at the bottom, a tall cream candle with a shaded side, an orange flame with a light core on top", parts: EX_CANDLE })}
+Example where the motion IS the idea, idea "a jug pouring water into a glass": ${JSON.stringify({ id: "pour", plan: "a pale glass bottom right whose blue water fills up, a red jug tilted top left with a handle, three drops flowing from its lip into the glass", parts: EX_JUG })}`;
 
 // How many colours and shapes a studio picture must have to be kept (a first try below this is redrawn once)
 const GOOD_SHAPES = 5;
-const enough = (pic?: PicPart[]) => !!pic && pic.length >= GOOD_SHAPES && new Set(pic.map((p) => p.fill ?? p.color)).size >= 3;
+const enough = (pic?: PicPart[]) => !!pic && pic.length >= GOOD_SHAPES && new Set(pic.map((p) => p.fill ?? p.color)).size >= 3 && pic.some((p) => p.move);
+const score = (pic?: PicPart[]) => (pic?.length ?? 0) + (pic?.some((p) => p.move) ? 100 : 0); // a moving picture beats a busier still one
 
 // The app's own free Groq key limits tokens per minute PER MODEL, and a lesson uses most of its model's share: the illustrator
 // is another model (LLM_STUDIO_MODEL overrides). A learner's own key keeps its one model.
@@ -73,8 +85,8 @@ export async function drawIcons(ai: Llm, lesson: string, cards: Card[], signal: 
   const first = await ask(ai, lesson, cards, "", signal);
   const thin = cards.filter((c) => !enough(first.get(c.id)));
   if (thin.length && !signal.aborted) {
-    const second = await ask(ai, lesson, thin, `\nYour first drawing of these was too plain (few shapes or colours). Draw each again with 8 to 12 shapes, 4 or more colours, and its own details.`, signal);
-    for (const [id, pic] of second) if (pic.length >= (first.get(id)?.length ?? 0)) first.set(id, pic);
+    const second = await ask(ai, lesson, thin, `\nYour first drawing of these was too plain (few shapes or colours, or nothing moves). Draw each again with 8 to 12 shapes, 4 or more colours, its own details, and 1 to 4 parts with a "move" that shows what the idea does.`, signal);
+    for (const [id, pic] of second) if (score(pic) >= score(first.get(id))) first.set(id, pic);
   }
   return first;
 }

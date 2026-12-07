@@ -4,6 +4,7 @@
 import { BOLD_W, FACE_EM, FRAME_FILLS, HEAVY_EM, ITALIC_W, MONO_EM, SERIF_EM, advance } from "./board.ts";
 import type { Icon, Shot } from "./shapes.ts";
 import { drawAnim, type Anim } from "./anim.ts";
+import { pose, type Move } from "./compose.ts";
 
 export type Kind = "rect" | "diamond" | "ellipse" | "arrow" | "line" | "draw" | "text" | "table" | "note" | "path" | "anim";
 export type Font = "hand" | "sans" | "code" | "codebold" | "serif" | "rounded" | "marker" | "display" | "italic"; // codebold, italic (serif italic): lesson text only, not in the picker
@@ -25,6 +26,7 @@ export type El = Style & {
   start?: string; end?: string; // arrow and line: the shapes their ends are tied to, so they follow when those move
   flow?: boolean; // arrow: data dots travel along it
   anim?: Anim; // anim: a looping diagram the animation engine draws in the box
+  move?: Move; // path: a picture part that acts (drains, spins, flows), posed by the seconds since it appeared
   enter?: Enter; // how it comes in (scene pages: Spotlight, Code Reel); none: the plain fade
 };
 
@@ -152,7 +154,7 @@ export function fromShot(shot: Shot, idp?: string): El[] {
         const pts = pathRuns(p.d).flat().map(put), x = Math.min(...pts.map((q) => q[0])), y = Math.min(...pts.map((q) => q[1]));
         const w = Math.max(...pts.map((q) => q[0])) - x, h = Math.max(...pts.map((q) => q[1])) - y;
         if (shapes.length === 1 && p.fill) out.push({ ...base, id, seed, type: w < 40 && h < 40 ? "ellipse" : "rect", stroke, fill: p.fill, x, y, w, h, width: 1.5 });
-        else out.push({ ...base, id, seed, type: "path", stroke, fill: p.fill ?? "transparent", d: p.d, tx: icon.x, ty: icon.y, s: icon.s, x, y, w, h, group, width: 2 });
+        else out.push({ ...base, id, seed, type: "path", stroke, fill: p.fill ?? "transparent", d: p.d, tx: icon.x, ty: icon.y, s: icon.s, x, y, w, h, group, width: 2, ...(p.move && { move: p.move }) });
       }
     }
   });
@@ -182,7 +184,7 @@ export function fromShot(shot: Shot, idp?: string): El[] {
 // ---- drawing ----
 // the canvas-2D calls the renderer uses (a browser CanvasRenderingContext2D satisfies it as it is)
 export type Surface = {
-  save(): void; restore(): void; translate(x: number, y: number): void; scale(x: number, y: number): void;
+  save(): void; restore(): void; translate(x: number, y: number): void; scale(x: number, y: number): void; rotate(radians: number): void; clip(): void;
   beginPath(): void; closePath(): void; moveTo(x: number, y: number): void; lineTo(x: number, y: number): void;
   quadraticCurveTo(cx: number, cy: number, x: number, y: number): void; arc(x: number, y: number, r: number, a0: number, a1: number): void;
   stroke(path?: unknown): void; fill(path?: unknown): void; setLineDash(d: number[]): void;
@@ -285,6 +287,8 @@ export function drawEl(ctx: Surface, e: El, pen: Pen, t = 1, sec = 0) {
   const font = (size: number) => `${fontWeight(e.font, e.bold)} ${size}px ${fonts[e.font ?? "hand"] ?? fonts.hand}`;
   if (e.type === "path") {
     const p = pen.path(e.d!); ctx.translate(e.tx!, e.ty!); ctx.scale(e.s!, e.s!); ctx.lineWidth = e.width / e.s!;
+    if (e.move) { const q = pose(e.move, sec); ctx.globalAlpha *= q.alpha; ctx.translate(q.ox + q.tx, q.oy + q.ty); if (q.rot) ctx.rotate(q.rot); ctx.scale(q.sx, q.sy); ctx.translate(-q.ox, -q.oy);
+      if (q.cut) { const [cx, cy, cw, ch] = q.cut; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + cw, cy); ctx.lineTo(cx + cw, cy + ch); ctx.lineTo(cx, cy + ch); ctx.closePath(); ctx.clip(); } }
     if (e.fill !== "transparent") { ctx.fillStyle = e.fill; ctx.fill(p); }
     ctx.stroke(p);
   } else if (e.type === "text") {

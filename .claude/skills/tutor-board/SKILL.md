@@ -489,3 +489,28 @@ when you change a public type, prop, endpoint field or env var.
   screens; headers leave 76pt for it). Sidebar items called onGo/onLesson and then onClose, which scrolled back to the
   stale screen (log: "to board → to chat"); navigating closes the sidebar by itself. The jump to the board fires only
   when a waiting (held) lesson becomes drawn, never on load or a hot reload.
+- 2026-12-07 attend recipe (word attention, from a Transformers explainer video): no recipe could show one word
+  weighing the others, so `links` was used and the lesson read as a network. New `attend` {words, focus, to:[{at,pct}]}:
+  sentence chips, the focus word drops below as the query, curves rise to its matches, then weight bars fill (top match
+  teal). `cleanAnim` drops bad indexes, the focus itself and repeats, and scales weights to a total of at most 100. A live
+  creative lesson on self-attention still picked wave/loop/stack, so the guide line now says attention lessons MUST use
+  attend once. Rehearse "attention" (Creative) plays an offline lesson with it.
+- **2026-12-07 Pictures that act (motion verbs).** The user: "it always uses the same diagrams and animations". Root cause: a card
+  had a designed picture (`pic`, still) OR a recipe (`anim`, moving, but the same drawing every time); the studio's answer dropped
+  the anim. Now a picture part can say what it DOES: `"move"` on a part in compose.ts, one of 10 verbs (pop, pulse, spin, swing,
+  bob, blink, fill, drain, grow, flow from:A to:B). The model names the behaviour, code does the motion: `compose` ties the move
+  to every shape the part became (n copies take turns; blades on `ring:` turn round the hub; flow resolves A and B to a vector),
+  `cleanPic`/`cleanMove` (board.ts) re-measure bounds and clamp everything (max 12 moving shapes, a flow needs a target), and
+  `pose(move, sec)` gives the frame: a pure function of seconds since the card appeared (live = video export), loops every 3 s,
+  and sec 0 is mid-motion, so PNG/PDF stills read. fill/drain/grow CLIP to a level instead of squashing (a squashed sand
+  triangle became a full-width sliver): `Surface` gained `rotate` and `clip` (Skia: degrees about 0,0; `clipPath` Intersect).
+  Frame loops (web Whiteboard, mobile board) keep repainting while a moving part is on screen. Prompts: the studio teaches the
+  verbs, asks that the MAIN motion carry the meaning (pop/pulse/blink only for extras) and gives abstract ideas a concrete
+  metaphor; a third example (a jug pouring into a glass: flow + fill) was needed, because with only decorative examples (steam
+  bob, flame pulse) the model copied decoration. A picture with no move counts as thin and is asked for once more. The lesson
+  prompt now lets about half the boxes of a software topic carry an `idea` (metaphor) next to their `anim`, which stays as the
+  fallback. Real replies broke the grammar in four ways, all now read in code (check-studio keeps each case): placement syntax
+  in targets ("from:in:belt1"), a part flowing to itself (slides across the part it sits in), sides ("to:in:glass bottom"),
+  own verbs (drip, scroll, rotate, flicker -> ALIAS). Look at frames with a recorder Surface that writes SVG (transform matrix,
+  clipPath) at t = 0, 0.75, 1.5, 2.25; a 4-blade spin looks still at quarter-turn samples. Groq free tier: the studio's
+  big model 429s after a few batches and the 20b fallback draws blobs, so judge drawing quality on a fresh minute.

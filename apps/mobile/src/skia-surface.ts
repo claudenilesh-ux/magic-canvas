@@ -1,7 +1,7 @@
 // Core draws with a small Canvas2D-style API (Surface in @tutor/core/elements.ts). Skia has no current path or
 // style state, so this keeps that state and turns each stroke()/fill()/fillText() into one Skia draw call.
 import { Platform } from "react-native";
-import { PaintStyle, Skia, StrokeCap, StrokeJoin, type SkCanvas, type SkFont, type SkPath, type SkPathBuilder, type SkTypeface } from "@shopify/react-native-skia";
+import { ClipOp, PaintStyle, Skia, StrokeCap, StrokeJoin, type SkCanvas, type SkFont, type SkPath, type SkPathBuilder, type SkTypeface } from "@shopify/react-native-skia";
 import type { Font, Pen, Surface } from "@tutor/core/elements.ts";
 
 // Font -> the family name a Surface's font string carries; faces() turns it into a typeface
@@ -63,6 +63,8 @@ export function skiaSurface(c: SkCanvas): Surface {
     restore() { c.restore(); const v = stack.pop(); if (v) KEYS.forEach((k, i) => ((s as Record<string, unknown>)[k] = v[i])); },
     translate: (x: number, y: number) => c.translate(x, y),
     scale: (x: number, y: number) => c.scale(x, y),
+    rotate: (a: number) => c.rotate((a * 180) / Math.PI, 0, 0), // Skia turns by degrees about a point
+    clip() { c.clipPath(path(), ClipOp.Intersect, true); }, // to the current path, until restore()
     beginPath() { b = Skia.PathBuilder.Make(); built = undefined; },
     closePath() { b.close(); built = undefined; },
     moveTo(x: number, y: number) { b.moveTo(x, y); built = undefined; },

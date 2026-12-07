@@ -25,14 +25,65 @@ import { compose } from "../libs/core/src/compose.ts";
   assert.ok(cleanPic([{ id: "a", s: "circle", w: 70, fill: "#e8c58a", at: "center" }, { s: "circle", w: 12, fill: "#c0392b", at: "scatter:a", n: 5 }])?.length === 6, "a composition becomes a picture");
 }
 
+// motion: parts name a verb, the composer ties it to every shape the part became, the board keeps it, the renderer poses it
+import { LOOP, VERBS, pose, type Move } from "../libs/core/src/compose.ts";
+import { fromShot, drawEl } from "../libs/core/src/elements.ts";
+{
+  const hourglass = [{ id: "glass", s: "rect", w: 50, h: 80, r: 10, fill: "#cfe3f5", at: "center" }, { id: "top", s: "tri", w: 36, h: 26, rot: 180, fill: "#e8a23a", at: "in:glass top", move: "drain" },
+    { id: "bot", s: "tri", w: 36, h: 26, fill: "#e8a23a", at: "in:glass bottom", move: "fill" }, { s: "circle", w: 3, fill: "#c98a2b", n: 3, move: "flow from:top to:bot" },
+    { id: "fan", s: "circle", w: 20, fill: "#555555", at: "top-left" }, { s: "leaf", w: 12, fill: "#999999", at: "ring:fan", n: 4, move: "spin" }, { s: "circle", w: 8, fill: "#ff0000", at: "bottom-right", move: "blink 0.5" }];
+  const pic = cleanPic(hourglass)!, moving = pic.filter((p) => p.move);
+  assert.deepEqual(moving.map((p) => p.move!.v), ["drain", "fill", "flow", "flow", "flow", "spin", "spin", "spin", "spin", "blink"], "every shape of a moving part moves; flow makes n grains");
+  const grains = moving.filter((p) => p.move!.v === "flow").map((p) => p.move!);
+  assert.ok(grains.every((g) => g.dy! > 20 && Math.abs(g.dx!) < 1), "grains fall from the top chamber to the bottom one");
+  assert.equal(new Set(grains.map((g) => g.at.toFixed(2))).size, 3, "and follow each other");
+  assert.ok(moving.filter((p) => p.move!.v === "spin").every((p) => p.move!.o?.[0] === 26 && p.move!.o?.[1] === 26), "blades on a ring turn round the hub, not each on the spot");
+  assert.equal(moving.at(-1)!.move!.at, 0.5, "a number after the verb starts it later");
+  assert.deepEqual(cleanPic(JSON.parse(JSON.stringify(pic))), pic, "a saved picture cleans to itself, moves and all");
+  assert.equal(cleanPic([{ s: "circle", x: 50, y: 50, r: 30, fill: "#111111", move: "explode" }, { s: "circle", x: 50, y: 50, r: 10, fill: "#222222", move: "flow from:nowhere to:else" }])!.filter((p) => p.move).length, 0, "an unknown verb, or a flow with nowhere to go, does not move");
+  assert.equal(cleanPic(Array.from({ length: 16 }, (_, i) => ({ s: "circle", x: 10 + (i % 8) * 10, y: 30 + Math.floor(i / 8) * 30, r: 4, fill: "#333333", move: "pop" })))!.filter((p) => p.move).length, 12, "at most 12 moving shapes");
+  // every verb: same moment -> same pose (video export), loops every LOOP s, moves, a still (sec 0) is visible, stays near its canvas
+  for (const v of VERBS) {
+    const m: Move = { v, at: 0, box: [40, 40, 20, 20], ...(v === "flow" && { dx: 0, dy: 30 }) }, corners = (sec: number) => { const q = pose(m, sec); return [[40, 40], [60, 60]].map(([x, y]) => { const c = Math.cos(q.rot), s = Math.sin(q.rot), lx = (x - q.ox) * q.sx, ly = (y - q.oy) * q.sy; return [q.ox + q.tx + lx * c - ly * s, q.oy + q.ty + lx * s + ly * c]; }); };
+    assert.deepEqual(pose(m, 1.3), pose(m, 1.3), `${v}: a frame depends only on its moment`);
+    const round = (t: number) => JSON.stringify(pose(m, t), (_, x) => (typeof x === "number" ? Math.round(x * 1e4) / 1e4 : x));
+    assert.equal(round(0.7), round(0.7 + LOOP), `${v}: loops`);
+    assert.ok([0.5, 1, 1.5, 2].some((t) => JSON.stringify(pose(m, t)) !== JSON.stringify(pose(m, 0))), `${v}: moves`);
+    assert.ok(pose(m, 0).alpha > 0.5 && pose(m, 0).sx > 0.3 && pose(m, 0).sy > 0.3 && (pose(m, 0).cut?.[3] ?? 99) > 5, `${v}: a still picture shows it`);
+    for (let t = 0; t < LOOP; t += 0.1) assert.ok(corners(t).flat().every((c) => c > -10 && c < 110), `${v}: stays in its picture at ${t.toFixed(1)}s`);
+  }
+  // how the live studio model really wrote motions (gpt-oss, 2026-12-07): placement syntax in targets, a part flowing to itself, own verbs
+  const real = compose([{ id: "belt1", s: "rect", w: 80, h: 10, at: "top" }, { id: "p1", s: "rect", w: 10, h: 8, at: "in:belt1", n: 2, move: "flow from:p1 to:p1" },
+    { id: "belt2", s: "rect", w: 80, h: 10, at: "center" }, { s: "rect", w: 10, h: 8, at: "in:belt2", move: "flow from:in:belt2 to:in:belt2" },
+    { s: "circle", w: 4, at: "center", move: "drip from:in:top to:in:bottom" }, { s: "rect", w: 20, h: 4, at: "bottom", move: "rotate" },
+    { id: "hg", s: "rect", w: 40, h: 80, at: "center" }, { s: "circle", w: 3, at: "in:hg", n: 2, move: "flow from:in:hg top to:in:hg bottom" }, { s: "rect", w: 8, h: 5, at: "in:belt1", move: "scroll 0.5" }]).map((o) => o.move as { v: string; dx?: number; dy?: number } | undefined);
+  assert.ok(real[1]?.v === "flow" && real[1].dx! > 40 && real[2]?.dx === real[1].dx, "a parcel flowing to itself slides along its belt (both copies)");
+  assert.ok(real[4]?.v === "flow" && real[4].dx! > 40, "from:in:belt2 means the belt");
+  assert.ok(real[5]?.v === "flow" && real[5].dy! > 40, "drip is a flow; top and bottom are the canvas's");
+  assert.equal(real[6]?.v, "spin", "rotate is a spin");
+  assert.ok(real[8]?.v === "flow" && real[8].dy! > 40 && Math.abs(real[8].dx!) < 1 && real[9]?.dy === real[8].dy, "from:in:hg top to:in:hg bottom falls down the glass (both grains)");
+  assert.ok(real[10]?.v === "flow" && real[10].dx! > 40, "scroll is a flow across its belt");
+  const lvl = (v: "fill" | "drain", t: number) => pose({ v, at: 0, box: [40, 40, 20, 20] }, t).cut!;
+  assert.ok(lvl("fill", 0.6)[1] < lvl("fill", 0)[1] && lvl("fill", 0)[1] + lvl("fill", 0)[3] === lvl("fill", 0.6)[1] + lvl("fill", 0.6)[3], "fill: the level rises, the foot stays");
+  assert.ok(lvl("drain", 0.6)[1] > lvl("drain", 0)[1], "drain: the level sinks");
+  // the board hands the move to the canvas element, and the renderer turns a spinning part
+  const els = fromShot({ chapter: 0, title: "", angle: "", tilt: 0, close: 0, lines: [], look: "build", icons: [{ parts: pic, x: 0, y: 0, s: 2, depth: 1 }] });
+  assert.equal(els.filter((e) => e.move).length, moving.length, "each moving part is a moving element");
+  let turned = 0;
+  const surf = new Proxy({} as Record<string, unknown>, { get: (o, k: string) => (k in o ? o[k] : (...a: unknown[]) => { if (k === "rotate") turned++; void a; return { width: 10 }; }), set: (o, k: string, v) => { o[k] = v; return true; } });
+  surf.globalAlpha = 1;
+  for (const e of els) drawEl(surf as never, e, { fonts: new Proxy({}, { get: () => "sans" }) as never, path: (d) => d }, 1, 1.1);
+  assert.equal(turned, 4, "the four blades turn");
+}
+
 // the examples in the studio prompt are good drawings (they are what the model copies the style of)
-const examples = [...STUDIO.matchAll(/Example, idea "[^"]+": (\{.*\})/g)].map((m) => JSON.parse(m[1]).parts);
-assert.equal(examples.length, 2);
-for (const ex of examples) { const pic = cleanPic(ex); assert.ok(pic && pic.length >= 6 && new Set(pic.map((p) => p.fill ?? p.color)).size >= 4, "an example is rich"); assert.ok(pic.length >= ex.length, "no example part is dropped"); }
+const examples = [...STUDIO.matchAll(/Example[^\n{]*?idea "[^"]+": (\{.*\})/g)].map((m) => JSON.parse(m[1]).parts);
+assert.equal(examples.length, 3);
+for (const ex of examples) { const pic = cleanPic(ex); assert.ok(pic?.some((p) => p.move), "an example moves"); assert.equal(pic!.filter((p) => p.move).length, ex.reduce((k: number, x: { move?: string; n?: number }) => k + (x.move ? (x.move.startsWith("flow") ? x.n ?? 1 : 1) : 0), 0), "every move in an example survives"); assert.ok(pic && pic.length >= 6 && new Set(pic.map((p) => p.fill ?? p.color)).size >= 4, "an example is rich"); assert.ok(pic.length >= ex.length, "no example part is dropped"); }
 assert.equal(cleanPic([{ s: "circle", x: 50, y: 50, r: 40, fill: "red" }, { s: "circle", x: 50, y: 50, r: 20, fill: "#fff" }])?.[0].fill, "#4f6df5", "a colour that is not hex falls back");
 
 // a mocked model: round 1 returns "dough" thin and "sauce" rich; round 2 (asked only about dough) returns it rich
-const rich = (c: string) => Array.from({ length: 8 }, (_, i) => ({ s: "circle", x: 20 + i * 8, y: 30 + (i % 3) * 20, r: 10, fill: [c, "#ffffff", "#333333"][i % 3] }));
+const rich = (c: string) => Array.from({ length: 8 }, (_, i) => ({ s: "circle", x: 20 + i * 8, y: 30 + (i % 3) * 20, r: 10, fill: [c, "#ffffff", "#333333"][i % 3], ...(i === 0 && { move: "pulse" }) }));
 const thin = [{ s: "circle", x: 50, y: 50, r: 30, fill: "#e5c29f" }, { s: "circle", x: 50, y: 50, r: 15, fill: "#d9a066" }];
 const calls: string[] = [];
 const real = globalThis.fetch;

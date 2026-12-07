@@ -177,6 +177,20 @@ console.log("key line: ok");
   assert.ok(b.texts.includes("Part 4") && b.texts.includes("Step 3 explains part 3."), "a bare last item still ends on the key idea");
   console.log("bare lines: ok");
 }
+// "Draw it on the board" on a Creative video (one scene per page) plays it scene by scene, aloud; shown on page 1
+// alone it sat on its first scene (seen on the phone)
+{
+  const scene = (i: number) => ({ say: `Scene ${i} says it.`, add: [{ id: `s${i}`, type: "scene", at: 0, kicker: "Step", head: `Scene ${i}`, green: "Scene", bg: "mint", widget: { kind: "words", words: ["one", "two"] } }] });
+  const body = lines({ board: { style: "creative", title: "Video" } }, scene(1), scene(2), scene(3)), said: string[] = [];
+  const x = new Session({ endpoint: "/x", fetch: (async () => new Response(body)) as unknown as typeof fetch, speak: (t) => (said.push(t), Promise.resolve()) });
+  await x.ask("q");
+  assert.ok(x.held(x.messages.at(-1)!.lesson) && said.length === 0, "a video is prepared silently");
+  x.draw();
+  assert.ok(x.busy, "drawing a video plays it");
+  while (x.busy) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(["Scene 1 says it.", "Scene 2 says it.", "Scene 3 says it."].every((t) => said.includes(t)), `every scene is told: ${said.join(" | ")}`);
+  console.log("draw plays a video: ok");
+}
 
 // picking lessons: Play and export use the picked lessons (board order), else the latest; Pause holds the step and its speech
 {

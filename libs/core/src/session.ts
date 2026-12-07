@@ -215,7 +215,7 @@ export class Session {
     if (!spoken) return this.tick(readTime(say), signal);
     const cap = new AbortController(), end = () => cap.abort(); // the 30 s cap is cleared as soon as speech ends
     signal.addEventListener("abort", end);
-    await Promise.race([spoken.catch(() => {}), this.tick(30000, cap.signal)]);
+    await Promise.race([spoken.catch(() => {}), this.tick(Math.min(30000, readTime(say) + 4000), cap.signal)]); // speech that never reports its end (simulator) costs a few seconds, not 30
     end(); signal.removeEventListener("abort", end);
     await this.tick(0, signal);
   }
@@ -223,7 +223,11 @@ export class Session {
   draw(key = this.diagrams.findLast((d) => d.held)?.key) {
     const d = this.diagrams.find((x) => x.key === key);
     if (!d || !d.held) return;
-    d.held = false; this.focus = { key: d.key, page: 0 }; this.save(); this.changed();
+    d.held = false; this.save();
+    // a lesson of several pages (a Creative video: one scene per page) is told scene by scene; shown on page 1 alone it
+    // looked stuck on its first scene
+    if (d.lesson.shots.length > 1 && !this.busy) return void this.replay([d.key]);
+    this.focus = { key: d.key, page: 0 }; this.changed();
   }
   held(key?: string) { return !!key && !!this.diagrams.find((d) => d.key === key)?.held; }
   get canReplay() { return !this.busy && this.diagrams.length > 0; }

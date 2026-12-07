@@ -84,7 +84,7 @@ export default function Board({ session, paper = "dots", active = true, top = 0,
       const goal = v.follow && scene.focus ? fit(scene.focus, w, h) : v.cam, c = v.cam, k = 1 - Math.exp(-dt * 2.5);
       const moving = Math.abs(goal.x - c.x) * c.z > 0.5 || Math.abs(goal.y - c.y) * c.z > 0.5 || Math.abs(goal.z - c.z) > 0.002;
       if (moving) { c.x += (goal.x - c.x) * k; c.y += (goal.y - c.y) * k; c.z += (goal.z - c.z) * k; }
-      const vw = viewOf(c, w, h), flowing = scene.els.some((e) => (e.flow || e.type === "anim") && seen(vw, e.x, e.y, e.w, e.h)), appearing = queued + Math.max(APPEAR, ...Object.values(ENTER)) > now;
+      const vw = viewOf(c, w, h), flowing = scene.els.some((e) => (e.flow || e.type === "anim" || e.move) && seen(vw, e.x, e.y, e.w, e.h)), appearing = queued + Math.max(APPEAR, ...Object.values(ENTER)) > now;
       if (!moving && !flowing && !appearing && !v.dirty) return; // nothing changed: keep the last picture
       v.dirty = false;
 
@@ -310,9 +310,10 @@ export default function Board({ session, paper = "dots", active = true, top = 0,
       marquee.current = undefined; view.current.dirty = true;
     }
     if (d?.kind === "pan" && T.moved < 8 && at && live.current.editable) pickLesson(toWorld(at.x, at.y)); // Pan tool: a tap picks a lesson too
-    if (T.moved < 8 && at) { // a tap: two quick ones type in a shape (or make a text)
+    // a tap: two quick ones type in a shape (or make a text); not with the pan tool, which only looks (two taps picking a lesson opened the keyboard)
+    if (T.moved < 8 && at) {
       const t = Date.now(), lt = T.lastTap;
-      if (t - lt.t < 320 && Math.hypot(at.x - lt.x, at.y - lt.y) < 30 && live.current.editable) { T.lastTap = { t: 0, x: 0, y: 0 }; if (d?.kind === "create") update((e) => (e.id === d.id ? [] : e)); doubleTap(toWorld(at.x, at.y)); return; }
+      if (t - lt.t < 320 && Math.hypot(at.x - lt.x, at.y - lt.y) < 30 && live.current.editable && d?.kind !== "pan") { T.lastTap = { t: 0, x: 0, y: 0 }; if (d?.kind === "create") update((e) => (e.id === d.id ? [] : e)); doubleTap(toWorld(at.x, at.y)); return; }
       T.lastTap = { t, x: at.x, y: at.y };
     }
     if (d?.kind !== "create") return;

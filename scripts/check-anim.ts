@@ -37,8 +37,16 @@ assert.equal(cleanAnim({ kind: "focus", items: ["a", "b"] }), undefined, "focus 
 assert.equal((cleanAnim({ kind: "focus", items: ["a", "b", "c", "d"], pick: 9 }) as { pick: number }).pick, 3, "the pick is one of the tiles");
 assert.equal((cleanAnim({ kind: "flow", nodes: ["a"] }) as { nodes: string[] }).nodes.length, 3, "a flow keeps three nodes");
 
+// attend: the model's weights are checked (real words, not the focus, no repeats, total <= 100, biggest first); a word may be named instead of numbered
+const ATTEND = { kind: "attend", words: ["The", "animal", "didn't", "cross", "the", "street", "because", "it", "was", "tired"], focus: 7, to: [{ at: 5, pct: 26 }, { at: "animal", pct: 64 }, { at: 3, pct: 2 }] };
+const att = cleanAnim(ATTEND) as Extract<Anim, { kind: "attend" }>;
+assert.deepEqual(att.to, [{ at: 1, pct: 64 }, { at: 5, pct: 26 }, { at: 3, pct: 2 }], "weights kept, biggest first, a named word found");
+const odd = cleanAnim({ kind: "attend", words: ["a", "b", "c"], focus: 0, to: [{ at: 0, pct: 50 }, { at: 1, pct: 90 }, { at: 1, pct: 5 }, { at: 2, pct: 90 }, { at: 9, pct: 20 }] }) as Extract<Anim, { kind: "attend" }>;
+assert.deepEqual(odd.to, [{ at: 1, pct: 50 }, { at: 2, pct: 50 }], "the focus, repeats and missing words are dropped; a total over 100 is scaled down");
+assert.equal(cleanAnim({ kind: "attend", words: ["a", "b", "c"], focus: 1, to: [] }), undefined, "attend needs a weight to show");
+assert.equal(cleanAnim({ kind: "attend", words: ["a", "b"], to: [{ at: 0, pct: 9 }] }), undefined, "attend needs a sentence of three words");
 const animsOf = (b: typeof MOTION) => b.steps.flatMap((s) => s.add).flatMap((i) => "anim" in i && i.anim ? [cleanAnim(i.anim)!] : []);
-const kinds = [...animsOf(SAMPLES.concepts), ...animsOf(SAMPLES.whiteboard), ...animsOf(MOTION), cleanAnim({ kind: "bars", bars: [{ label: "TikTok", value: 8800 }, { label: "Reels", value: 5100 }, { label: "Shorts", value: 12400.5 }], unit: "" })!, ...[{ kind: "orbit", core: "Kafka", sats: ["billing", "search", "email"] }, { kind: "balance", left: "speed", right: "safety", lean: 1 }, { kind: "links", words: ["The", "animal", "was", "tired"], focus: 1 }, { kind: "slider", left: "animal?", right: "street?", value: 30 }].map((a) => cleanAnim(a)!)];
+const kinds = [...animsOf(SAMPLES.concepts), ...animsOf(SAMPLES.whiteboard), ...animsOf(MOTION), cleanAnim({ kind: "bars", bars: [{ label: "TikTok", value: 8800 }, { label: "Reels", value: 5100 }, { label: "Shorts", value: 12400.5 }], unit: "" })!, ...[{ kind: "orbit", core: "Kafka", sats: ["billing", "search", "email"] }, { kind: "balance", left: "speed", right: "safety", lean: 1 }, { kind: "links", words: ["The", "animal", "was", "tired"], focus: 1 }, { kind: "slider", left: "animal?", right: "street?", value: 30 }, ATTEND].map((a) => cleanAnim(a)!)];
 assert.deepEqual([...new Set(kinds.map((k) => k.kind))].sort(), [...ANIM_KINDS].sort(), "every recipe is in a sample");
 for (const k of ANIM_KINDS) assert.ok(ANIM_GUIDE.includes(`"kind":"${k}"`), `the AI is told about ${k}`);
 // everything a recipe draws stays inside its 228 x 164 design box (a stray label would spill out of the card)

@@ -4,7 +4,7 @@
 import { H, W, at, type Icon, type Part, type Shot } from "./shapes.ts";
 import { cleanAnim, drawAnim, type Anim } from "./anim.ts";
 import { pathRuns, type Font } from "./elements.ts";
-import { compose } from "./compose.ts";
+import { PINS, VERBS, compose, type Move } from "./compose.ts";
 import { MORE_ICONS, STUDIO_ICONS } from "./icons.ts";
 import { BACKGROUNDS, REEL, cleanScene, drawScene, type Scene } from "./reel.ts"; // a cycle (elements reads board constants), safe: both only use each other inside functions
 import type { Theme } from "./design.ts";
@@ -178,7 +178,7 @@ export const styleOf = (v: unknown): StyleId | undefined => (isStyle(v) ? v : ty
 export const ICON_NAMES = ["house", "server", "database", "user", "phone", "cloud", "lock", "globe", "mail", "clock", "document", "search", "gear", "code", "robot", "chart", ...MORE_ICONS] as const;
 type IconName = (typeof ICON_NAMES)[number];
 // a picture the AI designed for one card: SVG paths in a 100 x 100 box, solid hex colours (a stroke the same colour as its fill gives a flat, rounded icon)
-export type PicPart = { d: string; color: string; fill?: string };
+export type PicPart = { d: string; color: string; fill?: string; move?: Move }; // move: what the part does (compose.ts VERBS)
 const MARKS = ["num", "roman", "check", "cross", "dot"] as const;
 type Mark = (typeof MARKS)[number];
 export type Item =
@@ -752,12 +752,24 @@ export function primitive(o: Obj): string {
   }
   return typeof o.d === "string" ? o.d : "";
 }
+// a part's move as the renderer takes it: a known verb, numbers clamped, its own bounds measured here (never trusted)
+const MAX_MOVES = 12, cl = (v: unknown, lo: number, hi: number) => Math.min(hi, Math.max(lo, n1(v)));
+function cleanMove(v: unknown, d: string): Move | undefined {
+  const o = obj(v), verb = o.v as Move["v"], pts = pathRuns(d).flat();
+  if (!VERBS.includes(verb) || !pts.length) return undefined;
+  const x = Math.min(...pts.map((q) => q[0])), y = Math.min(...pts.map((q) => q[1])), pin = PINS.find((p) => p === o.pin);
+  const flow = verb === "flow" && (n1(o.dx) || n1(o.dy)), turn = Array.isArray(o.o) && o.o.length === 2;
+  if (verb === "flow" && !flow) return undefined; // a flow needs somewhere to go
+  return { v: verb, at: ((n1(o.at) % 1) + 1) % 1, box: [x, y, Math.max(...pts.map((q) => q[0])) - x, Math.max(...pts.map((q) => q[1])) - y], ...(pin && { pin }),
+    ...(flow && { dx: cl(o.dx, -110, 110), dy: cl(o.dy, -110, 110) }), ...(turn && { o: [cl((o.o as unknown[])[0], -10, 110), cl((o.o as unknown[])[1], -10, 110)] as [number, number] }) };
+}
 export function cleanPic(v: unknown): PicPart[] | undefined {
   const parts = compose(v).slice(0, 40).flatMap((x, i) => { // parts that say where they sit are placed first (compose.ts)
     const o = obj(x), d = artPath(primitive(o)), line = o.fill === "none" || o.s === "line", fill = HEX.test(String(o.fill)) ? String(o.fill) : line ? undefined : PIC_FALLBACK[i % 4];
-    const color = HEX.test(String(o.color)) ? String(o.color) : fill ?? PIC_FALLBACK[0];
-    return d ? [{ d, color, ...(fill && { fill }) }] : [];
+    const color = HEX.test(String(o.color)) ? String(o.color) : fill ?? PIC_FALLBACK[0], move = d && cleanMove(o.move, d);
+    return d ? [{ d, color, ...(fill && { fill }), ...(move && { move }) }] : [];
   });
+  parts.filter((p) => p.move).slice(MAX_MOVES).forEach((p) => delete p.move); // a few moving parts read (a ring of blades is several shapes); more is noise
   const pts = parts.flatMap((p) => pathRuns(p.d).flat());
   return parts.length >= 2 && Math.max(...pts.map((q) => q[0])) - Math.min(...pts.map((q) => q[0])) >= 25 && Math.max(...pts.map((q) => q[1])) - Math.min(...pts.map((q) => q[1])) >= 25 ? parts : undefined;
 }

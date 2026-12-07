@@ -2,7 +2,7 @@
 // at a time, through the real pipeline (cleaning, layout brain, review, drawing, playing). It trains and tests the app
 // when no provider is reachable (quota used up), and it carries the replies that went wrong live, as a model sends them:
 // ordinary boxes in Creative mode, a long hyphenated word, eight parts for a six-card page.
-// Ask "versus", "mindmap" ... (any style id) for that style's sample lesson, "instagram" for the messy one; anything else plays the whiteboard sample.
+// Ask "versus", "mindmap" ... (any style id) for that style's sample lesson, "instagram" for the messy one, "transformer" or "attention" for the Transformers explainer; anything else plays the whiteboard sample.
 import { SAMPLES } from "./samples.ts"; // samples live in this lib so the server never imports scripts/
 import { isStyle } from "@tutor/core/board.ts";
 
@@ -30,10 +30,26 @@ const INSTAGRAM_CREATIVE: Reply = { style: "creative", title: "Instagram System 
   { say: "Feeds are built ahead of time, so opening the app feels instant.", add: [{ id: "tips", type: "list", at: 5, title: "Why it is fast", points: ["Precomputed feeds", "Redis cache", "CDN edges"] }, { type: "footer", text: "Build the feed before it is asked for." }] },
 ] };
 
+// "how does a transformer work" in Creative mode, written by hand the way the model should answer the Transformers
+// explainer video's material (scripts/fixtures/transformer-material.txt): one recipe or widget per scene, attend at the core
+const TRANSFORMER: Reply = { style: "creative", title: "How a Transformer reads", subtitle: "Attention, the one formula behind modern AI", steps: [
+  { say: "Almost every AI model you use today runs on one formula. Since 2022 the number of models built on it has grown every single year.", add: [{ id: "hook", type: "scene", at: 0, kicker: "Did you know", head: "One formula runs modern AI", green: "One formula", bg: "mint", anim: { kind: "graph", label: "models built", values: [12, 30, 70, 140, 260], unit: "" } }] },
+  { say: "That formula is attention. Its core is one line: softmax of Q times K, divided by the square root of d, times V.", add: [{ id: "core", type: "scene", at: 0, kicker: "The architecture", head: "The Transformer core", green: "Transformer", bg: "peach", widget: { kind: "code", title: "attention", lang: "python", lines: ["scores = Q @ K.T / sqrt(d_k)", "weights = softmax(scores)", "out = weights @ V"] } }] },
+  { say: "Before 2017, models read one word at a time. By the ninth word, the first word keeps only about a fifth of its memory, so the start of the sentence fades away.", add: [{ id: "fade", type: "scene", at: 0, kicker: "Before 2017", head: "Memory fades", green: "fades", bg: "mint", anim: { kind: "gauge", label: "first word", value: 20, unit: "%" } }] },
+  { say: "In 2017 Google published Attention Is All You Need. One Transformer block stacks attention, add and norm, and a feed forward layer.", add: [{ id: "paper", type: "scene", at: 0, kicker: "2017", head: "Attention Is All You Need", green: "Attention", bg: "peach", anim: { kind: "layers", layers: ["Attention", "Add+Norm", "FeedFwd", "Dot-Prod"] } }] },
+  { say: "The old way took one step per word. A Transformer reads the whole sentence in a single step, and every word connects to every other word at once.", add: [{ id: "once", type: "scene", at: 0, kicker: "All at once", head: "Every word sees every word", green: "every word", bg: "mint", anim: { kind: "links", words: ["The", "animal", "street", "it"], focus: 3 } }] },
+  { say: "Read this: the animal didn't cross the street because it was tired. Does it mean the animal or the street? The model has to decide.", add: [{ id: "puzzle", type: "scene", at: 0, kicker: "Self-attention", head: "Animal or street?", green: "Animal", bg: "peach", anim: { kind: "slider", left: "animal", right: "street", value: 50 } }] },
+  { say: "Every word makes three vectors. The query is what it looks for, the key is what it offers, and the value is its meaning.", add: [{ id: "qkv", type: "scene", at: 0, kicker: "Query, key, value", head: "Every word asks and answers", green: "asks", bg: "mint", anim: { kind: "bloom", core: "it", tips: ["Query", "Key", "Value"] } }] },
+  { say: "It sends its query to every key. Softmax turns the scores into weights: animal gets sixty four percent, tired twenty six, and the rest almost nothing.", add: [{ id: "scores", type: "scene", at: 0, kicker: "The scores", head: "It looks at every word", green: "every word", bg: "peach", anim: { kind: "attend", words: ["The", "animal", "didnt", "cross", "the", "street", "because", "it", "was", "tired"], focus: 7, to: [{ at: 1, pct: 64 }, { at: 9, pct: 26 }, { at: 3, pct: 2 }] } }] },
+  { say: "Real models repeat this block ninety six times, and learn from about fifteen trillion tokens of web pages, books and code.", add: [{ id: "scale", type: "scene", at: 0, kicker: "At scale", head: "96 layers deep", green: "96 layers", bg: "mint", widget: { kind: "number", value: "96", label: "attention layers" } }] },
+  { say: "So it now points to animal. The model picked the right word by weighing all of them at once.", add: [{ id: "result", type: "scene", at: 0, kicker: "The result", head: "It means the animal", green: "the animal", bg: "peach", anim: { kind: "focus", items: ["The", "animal", "street", "tired"], pick: 1 } }] },
+  { say: "Attention lets every word weigh every other word.", add: [{ type: "footer", text: "Every word weighs every other word" }] },
+] };
+
 export function rehearsal(question: string, creative: boolean, asked: boolean): string[] | undefined {
   if (!asked || !rehearsing()) return undefined; // asked: the Settings "Rehearse" switch is on
   const q = question.toLowerCase(), style = Object.keys(SAMPLES).find((id) => q.includes(id) && isStyle(id));
-  const board = (q.includes("instagram") ? (creative ? INSTAGRAM_CREATIVE : INSTAGRAM) : creative ? SAMPLES.creative : style ? SAMPLES[style as keyof typeof SAMPLES] : SAMPLES.whiteboard) as Reply;
+  const board = (q.includes("transformer") || q.includes("attention") ? TRANSFORMER : q.includes("instagram") ? (creative ? INSTAGRAM_CREATIVE : INSTAGRAM) : creative ? SAMPLES.creative : style ? SAMPLES[style as keyof typeof SAMPLES] : SAMPLES.whiteboard) as Reply;
   const { steps, ...head } = board, [first, ...rest] = steps;
   return [JSON.stringify({ board: { ...head, style: board.style ?? style ?? "whiteboard" }, say: first.say, add: first.add }), ...rest.map((s) => JSON.stringify(s))];
 }

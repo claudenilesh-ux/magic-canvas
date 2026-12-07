@@ -1,0 +1,21 @@
+How the Transformer understands language: attention, scene by scene
+
+1. The formula. Everything rests on one line: Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V. Since 2022 the number of models built on it has grown every year.
+
+2. The architecture. The Transformer is the model behind modern AI. Its core is the attention block: softmax(Q K^T / sqrt(d_k)) V.
+
+3. Before 2017, memory fades. Older models (RNNs) read one word at a time: "The quick brown fox leaped over a quiet stone wall near the old pine forest edge." By step 9 of 16 the first words keep only about 20% of their memory, so the model forgets the start. It is sequential: it waits for each word, one token per step.
+
+4. 2017: the paper "Attention Is All You Need" from Google Research. One Transformer block stacks Multi-Head Attention, Add and Norm, Feed Forward, and Scaled Dot-Product attention.
+
+5. All at once. The old way takes N steps, one word after another. The Transformer reads the whole sentence in one step: every word connects to every other word at the same time.
+
+6. Self-attention. Take "The animal didn't cross the street because it was too tired." What does "it" mean: the animal or the street? The model has to decide.
+
+7. Query, Key, Value. Every word makes three vectors. The Query is what it is looking for. The Key is what it represents. The Value is its meaning. "it" sends its Query to the Keys of animal, cross, street and tired.
+
+8. The scores. Q times K gives a score for each word; softmax turns the scores into weights that add up to 100%. animal gets 64% (the top match), tired 26%, cross 2%, street 1% (ignored). The Values are mixed by these weights.
+
+9. Scale. Real models repeat this block across 96 layers and learn from about 14.9 trillion tokens of web pages, books, PDFs and code.
+
+10. The result. "it" now points to "animal" with 64% of its attention. The model understood the sentence.

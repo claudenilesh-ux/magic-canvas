@@ -16,7 +16,7 @@ export const Skia = {
   FontMgr: { System: () => ({ matchFamilyStyle: () => ({ kind: "face" }) }) },
   PathEffect: { MakeDash: () => ({}) }, ImageFilter: { MakeBlur: () => ({}), MakeDropShadow: () => ({}) },
 };
-export const PaintStyle = { Fill: 0, Stroke: 1 }, StrokeCap = { Butt: 0, Round: 1, Square: 2 }, StrokeJoin = { Miter: 0, Round: 1, Bevel: 2 };
+export const ClipOp = { Difference: 0, Intersect: 1 }, PaintStyle = { Fill: 0, Stroke: 1 }, StrokeCap = { Butt: 0, Round: 1, Square: 2 }, StrokeJoin = { Miter: 0, Round: 1, Bevel: 2 };
 `;
 const rn = `export const Platform = { OS: "ios" };`;
 const hooks = `
@@ -59,6 +59,16 @@ for (const [id, board] of Object.entries(SAMPLES)) {
   }
   styles++;
   assert.equal(log.bad, 0, `${id}: every coordinate is a number`);
+}
+// a designed picture whose parts act: a level is a clip, a turn is a rotate, both undone by restore
+{
+  const { cleanPic } = await import("../libs/core/src/board.ts");
+  const pic = cleanPic([{ id: "jar", s: "rect", w: 50, h: 70, r: 8, fill: "#dde3f0", at: "center" }, { s: "rect", w: 40, h: 56, fill: "#4f6df5", at: "in:jar", move: "fill" }, { s: "rect", w: 30, h: 4, fill: "#333333", at: "top", move: "spin" }])!;
+  const moving = fromShot({ chapter: 0, title: "", angle: "", tilt: 0, close: 0, lines: [], look: "build", icons: [{ parts: pic, x: 0, y: 0, s: 2, depth: 1 }] }).filter((e) => e.move);
+  const from = calls.length;
+  for (const e of moving) drawEl(ctx, e, skiaPen, 1, 0.9);
+  assert.ok(calls.slice(from).includes("clipPath") && calls.slice(from).includes("rotate"), "a moving picture clips and turns on Skia");
+  assert.equal(log.bad, 0, "with real numbers");
 }
 assert.ok(log.paths > els && log.texts.length > 50, `lessons draw shapes (${log.paths}) and words (${log.texts.length})`);
 assert.ok(log.texts.every((t) => Number.isFinite(t.x + t.y)), "text lands at real points");

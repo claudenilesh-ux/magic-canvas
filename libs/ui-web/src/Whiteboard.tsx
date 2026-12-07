@@ -72,7 +72,7 @@ export default function Whiteboard({ session, fonts }: { session: Session; fonts
       const goal = v.follow && scene.focus ? fit(scene.focus, w, h) : v.cam, c = v.cam, k = 1 - Math.exp(-dt * 2.5); // eased glide toward the goal
       const moving = Math.abs(goal.x - c.x) * c.z > 0.5 || Math.abs(goal.y - c.y) * c.z > 0.5 || Math.abs(goal.z - c.z) > 0.002;
       if (moving) { c.x += (goal.x - c.x) * k; c.y += (goal.y - c.y) * k; c.z += (goal.z - c.z) * k; }
-      const view = viewOf(c, w, h), flowing = scene.els.some((e) => (e.flow || e.type === "anim") && seen(view, e.x, e.y, e.w, e.h)), // only what is on screen keeps the canvas repainting
+      const view = viewOf(c, w, h), flowing = scene.els.some((e) => (e.flow || e.type === "anim" || e.move) && seen(view, e.x, e.y, e.w, e.h)), // only what is on screen keeps the canvas repainting
          appearing = queued + Math.max(APPEAR, ...Object.values(ENTER)) > now; // the longest entrance (a number rolling up)
       const washing = scene.pages.some((p) => p.wash && seen(view, p.x, p.y, p.w, p.h)) && now - lastWash > 1 / 30; // the colour behind the cards drifts: a frame now and then
       if (!moving && !flowing && !appearing && !v.dirty && !washing && canvas.width === Math.round(w * dpr)) return; // nothing changed: skip the frame

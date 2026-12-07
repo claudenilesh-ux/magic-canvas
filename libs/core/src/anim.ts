@@ -31,7 +31,8 @@ export type Anim =
   | { kind: "gauge"; label: string; value: number; unit: string }
   | { kind: "layers"; layers: string[] }
   | { kind: "links"; words: string[]; focus: number }
-  | { kind: "slider"; left: string; right: string; value: number };
+  | { kind: "slider"; left: string; right: string; value: number }
+  | { kind: "attend"; words: string[]; focus: number; to: { at: number; pct: number }[] };
 export type AnimKind = Anim["kind"];
 
 // what the AI is told (one line per recipe: its shape, then what it is for)
@@ -60,8 +61,9 @@ export const ANIM_GUIDE = `{"kind":"stack","box":"<= 16 chars","chips":["<= 13 c
 {"kind":"bloom","core":"<= 8 chars","tips":["<= 7 chars", 3 to 5]}   one idea growing into its branches, types or parts
 {"kind":"gauge","label":"<= 12 chars","value":72,"unit":"<= 4 chars"}   one measured level (0 to 100) shown on a dial
 {"kind":"layers","layers":["<= 9 chars", 3 to 4]}   a stack of layers pulled apart one by one (architecture, levels)
-{"kind":"links","words":["<= 6 chars", 3 to 4],"focus":1}   one item looking at all the others at once and weighing each (attention, relationships, dependencies, who talks to whom); "focus" is its number
-{"kind":"slider","left":"<= 9 chars","right":"<= 9 chars","value":30}   a question with two readings and a dial that slides to how likely each is (0 all left, 100 all right): ambiguity, a setting, a probability`;
+{"kind":"links","words":["<= 6 chars", 3 to 4],"focus":1}   one item looking at all the others at once (relationships, dependencies, who talks to whom; for attention over a sentence use attend); "focus" is its number
+{"kind":"slider","left":"<= 9 chars","right":"<= 9 chars","value":30}   a question with two readings and a dial that slides to how likely each is (0 all left, 100 all right): ambiguity, a setting, a probability
+{"kind":"attend","words":["<= 8 chars", a sentence of 3 to 10 words],"focus":7,"to":[{"at":1,"pct":64},{"at":5,"pct":26}, 1 to 3]}   self-attention on a real sentence: word number "focus" weighs the words it looks at ("at" is a word's number, "pct" its weight, the true answer biggest). Any lesson on attention, transformers or how a model reads context MUST use attend once, on a sentence like "The animal didnt cross the street because it was tired" with focus on "it"`;
 
 // ---- checking AI output ----
 type Obj = Record<string, unknown>;
@@ -118,6 +120,16 @@ export function cleanAnim(raw: unknown): Anim | undefined {
     case "gauge": return { kind: "gauge", label: str(r.label, 12, "level"), value: num(r.value, 0, 100, 70), unit: str(r.unit, 4) };
     case "layers": { const layers = strs(r.layers, 4, 9, []); return { kind: "layers", layers: layers.length >= 3 ? layers : ["top", "middle", "base"] }; }
     case "links": { const words = strs(r.words, 4, 6, []); return words.length >= 3 ? { kind: "links", words, focus: num(r.focus, 0, words.length - 1, 1) } : undefined; }
+    case "attend": { // weights come from the model, so they are checked: real words, not the focus, no repeats, a total of at most 100
+      const words = strs(r.words, 10, 8, []); if (words.length < 3) return undefined;
+      const focus = num(r.focus, 0, words.length - 1, words.length - 1), seen = new Set<number>();
+      const at = (v: unknown) => (typeof v === "string" ? words.findIndex((w) => w.toLowerCase() === v.trim().toLowerCase()) : num(v, 0, words.length - 1, -1));
+      const to = (Array.isArray(r.to) ? r.to : []).map(obj).map((o) => ({ at: at(o.at ?? o.word), pct: num(o.pct, 1, 100, 0) }))
+        .filter((x) => x.at >= 0 && x.at !== focus && x.pct > 0 && !seen.has(x.at) && !!seen.add(x.at)).slice(0, 3);
+      if (!to.length) return undefined;
+      const sum = to.reduce((n, x) => n + x.pct, 0), scaled = to.map((x) => ({ at: x.at, pct: sum > 100 ? Math.max(1, Math.round((x.pct * 100) / sum)) : x.pct }));
+      return { kind: "attend", words, focus, to: scaled.sort((a, b) => b.pct - a.pct) };
+    }
     case "slider": return { kind: "slider", left: str(r.left, 9, "this"), right: str(r.right, 9, "that"), value: num(r.value, 0, 100, 50) };
     case "keys": { const tracks = strs(r.tracks, 3, 8, []); return { kind: "keys", tracks: tracks.length >= 2 ? tracks : ["move", "scale", "fade"] }; }
   }
@@ -496,6 +508,40 @@ const RECIPES: { [K in AnimKind]: (p: Pen, a: Extract<Anim, { kind: K }>, t: num
       box(p, x0, y - 3, x1 - x0, 6, 3, "#e9edf6"); box(p, x0, y - 3, Math.max(1, kx - x0), 6, 3, S_AMBER); box(p, kx, y - 3, Math.max(1, x1 - kx), 6, 3, `${S_ROSE}`);
       circle(p, kx, y, 9, "#fff", S_INDIGO, 3);
       const shown = Math.round(100 * (1 - v)), other = 100 - shown; write(p, `${shown}% · ${other}%`, 114, 118, 8, S_NAVY, "center", true);
+    });
+  },
+  attend(p, a, t) { // the sentence on top; the focus word drops below as the query, curves rise from it to the words it weighs, then the weights fill as bars
+    const u = loopOf(t, 9), fade = 1 - seg(u, 0.92, 1), w = (s: string) => s.length * 7 * LABEL * 0.6 + 10, n = a.to.length;
+    const rows: number[][] = [[]];
+    a.words.forEach((s, i) => { const r = rows[rows.length - 1], used = r.reduce((m, j) => m + w(a.words[j]) + 5, 0); if (r.length && used + w(s) > 218) rows.push([i]); else r.push(i); });
+    const height = (rows.length - 1) * 21 + 16 + 22 + 16 + 14 + n * 15, y0 = Math.max(10, (164 - height) / 2) + 8; // centred in the box
+    const spots: [number, number][] = [];
+    rows.forEach((r, k) => { let x = 114 - (r.reduce((m, i) => m + w(a.words[i]), 0) + (r.length - 1) * 5) / 2; for (const i of r) { spots[i] = [x + w(a.words[i]) / 2, y0 + k * 21]; x += w(a.words[i]) + 5; } });
+    const qy = y0 + (rows.length - 1) * 21 + 38, by = qy + 26, top = a.to[0].at, tint = (i: number) => (i === top ? S_TEAL : S_TINTS[(a.to.findIndex((x) => x.at === i) + 2) % 4]);
+    const focusWord = a.words[a.focus], qw = w(focusWord);
+    faded(p, fade, () => {
+      a.to.forEach(({ at, pct }, k) => { // drawn first: the chips sit on top of the curves
+        const g = seg(u, 0.24 + k * 0.07, 0.46 + k * 0.07); if (g <= 0) return;
+        const [tx, ty] = spots[at], from: [number, number] = [114, qy - 8], to: [number, number] = [tx, ty + 8], c: [number, number] = [tx, qy - 8];
+        p.ctx.beginPath(); p.ctx.moveTo(...from); for (let q = 1; q <= 18; q++) p.ctx.lineTo(...bez(from, c, to, (g * q) / 18));
+        const ga = p.ctx.globalAlpha; p.ctx.globalAlpha = ga * (0.4 + (pct / 100) * 0.6); p.ctx.strokeStyle = tint(at); p.ctx.lineWidth = 1 + (pct / 100) * 3.5; p.ctx.lineCap = "round"; p.ctx.stroke(); p.ctx.lineCap = "butt"; p.ctx.globalAlpha = ga;
+        if (g < 1) circle(p, ...bez(from, c, to, g), 2.4, tint(at));
+      });
+      a.words.forEach((s, i) => { // the sentence pops in word by word; the top match fills teal once its bar is full
+        const k = pop(seg(u, i * 0.012, 0.08 + i * 0.012)); if (k <= 0) return;
+        const [cx, cy] = spots[i], lit = i === a.focus, won = i === top && u > 0.72, weighed = a.to.some((x) => x.at === i) && u > 0.3, ww = w(s), ga = p.ctx.globalAlpha;
+        p.ctx.globalAlpha = ga * clamp(k); box(p, cx - ww / 2, cy - 8, ww, 16, 4, lit ? "#dfe5fd" : won ? S_TEAL : "#eef1f8", lit ? S_INDIGO : weighed && !won ? tint(i) : undefined, 1.4);
+        write(p, s, cx, cy + 0.5, 7, won ? "#fff" : S_NAVY); p.ctx.globalAlpha = ga;
+      });
+      const q = pop(seg(u, 0.12, 0.22)); // the focus word drops down as the query
+      if (q > 0) faded(p, clamp(q), () => { box(p, 114 - qw / 2, qy - 8, qw, 16, 4, S_INDIGO); write(p, focusWord, 114, qy + 0.5, 7, "#fff"); });
+      a.to.forEach(({ at, pct }, k) => { // the weights, top match first: a bar fills to each one
+        const g = seg(u, 0.5 + k * 0.06, 0.72 + k * 0.06), yy = by + k * 15; if (g <= 0) return;
+        faded(p, clamp(g * 3), () => {
+          write(p, a.words[at], 52, yy, 7, S_NAVY, "right", true, 46); box(p, 58, yy - 4, 132, 8, 4, "#e9edf6"); box(p, 58, yy - 4, Math.max(1, 132 * (pct / 100) * g), 8, 4, tint(at));
+          write(p, `${Math.round(pct * g)}%`, 222, yy, 7, S_NAVY, "right", true);
+        });
+      });
     });
   },
   belt(p, a, t) { // items ride a conveyor; each station changes their colour and shape

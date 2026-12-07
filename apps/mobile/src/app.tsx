@@ -95,7 +95,7 @@ function Main() {
   const chat = <Chat session={session} top={wide ? 0 : insets.top} bottom={wide ? 0 : kb || insets.bottom} onMenu={() => showSide(true)} onBoard={() => go("board")} onHold={setHolding} />;
   const fade = x.interpolate({ inputRange: [0, sideW], outputRange: [1, 0], extrapolate: "clamp" });
   return (
-    <View style={s.app}>
+    <View style={s.app} onStartShouldSetResponderCapture={(e) => { if (__DEV__) console.log(`[touch] at ${Math.round(e.nativeEvent.pageX)},${Math.round(e.nativeEvent.pageY)} screen=${screen} side=${side} flipTop=${insets.top + 4} w=${width}`); return false; }}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <Animated.ScrollView ref={pager} horizontal showsHorizontalScrollIndicator={false} bounces={false} directionalLockEnabled
         scrollEnabled={!holding && (side || screen === "chat")} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -123,7 +123,7 @@ function Main() {
             <Animated.View style={[StyleSheet.absoluteFill, s.scrim, { opacity: fade }]} pointerEvents={side ? "auto" : "none"}><Pressable style={{ flex: 1 }} accessibilityLabel="Close the sidebar" onPress={() => showSide(false)} /></Animated.View>
           </View>
           <View style={[s.page, { width }]}>
-            <Board session={session} paper={paper} active={screen === "board" || paging} top={insets.top} bottom={insets.bottom} onMenu={() => showSide(true)} focus={focus} />
+            <Board session={session} paper={paper} active={screen === "board" || paging} top={insets.top} bottom={kb || insets.bottom} onMenu={() => showSide(true)} focus={focus} />
             <View style={[s.edge, { top: insets.top + 64, bottom: insets.bottom + 90 }]} {...edge.panHandlers} />
           </View>
         </>}
